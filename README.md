@@ -2,13 +2,35 @@
 
 Find and understand stocks, two ways:
 
-- **On the Radar / Full ranking**: every S&P 500 + Nasdaq-100 company scored weekly, ranked in the same layout as TTT's weekly post, with ▲▼ changes vs last week. Switch between S&P 500, Nasdaq-100 or both, and filter the full ranking by sector, trend, minimum score and financial history. Sector tiles show how many stocks each sector has ranked, how many score 80+, and the median score. Filters are kept in the URL, so a view can be bookmarked or shared.
+- **On the Radar / Full ranking**: every S&P 500 + Nasdaq-100 company scored weekly, with ▲▼ changes vs last week. Switch between S&P 500, Nasdaq-100 or both, and filter either view by sector, trend, minimum score and financial history. Sector tiles show how many stocks each sector has ranked, how many score 80+, and the median score. Filters are kept in the URL, so a view can be bookmarked or shared.
 - **My portfolio / Watchlist / My lists / Discover**: your own lists, scored live and ranked the same way. Named lists group stocks the way you research them. Lists stay in your browser, or follow your account across devices once a list database is connected (see Saved lists).
 - **Long-term**: a 0–100 business-quality score modelled on The Traveling Trader's TTT Score (Value 25 · Growth 25 · Quality 30 · Financial Health 20), with red-flag caps, a financials scorecard (**F**), a heavy-investor mode (**CAPEX**), and a separate 200-day trend reading with RS and industry momentum.
 - **Stock pages** link to the company's latest annual and quarterly SEC filings, and say how current each number is: when the price was set, which annual reports were used, when the data was retrieved, and which weekly snapshot ranked the stock. They also list recent headlines about the company and can load an interactive TradingView chart when you ask for it.
 - **Day trading**: a scanner for stocks "in play" (gap, relative volume, VWAP, RSI, ATR, stretch) that spots common setups, suggests mechanical stops/targets, and sizes positions from your risk.
 
-Every number is explained twice. Use the **Beginner / Expert** switch in the header to choose which version leads; the other is one tap away. Underlined terms have plain-language tooltips, and `/learn` explains the whole method. Press **⌘K** (Ctrl+K on Windows and Linux) to search from any page. Results can go straight onto your watchlist or portfolio, and recently viewed stocks appear when the search box is empty.
+Every number is explained twice. Use the **Beginner / Expert** switch in the header to choose which version leads; the other is one tap away. Click or tap underlined terms to open their definitions, then press Escape or click outside to close them. These controls also work with the keyboard. `/learn` explains the whole method. Press **⌘K** (Ctrl+K on Windows and Linux) to search from any page. Results can go straight onto your watchlist or portfolio, and recently viewed stocks appear when the search box is empty.
+
+### Research without losing your place
+
+The desktop sidebar separates research views from personal lists. Phones use research
+tabs and a bottom navigation bar. Snapshot summaries show the selected index before
+filters: company count, scores of 80+, uptrends and red flags. Phone filters start
+collapsed under **More filters**, with an active-filter count.
+
+Sort results by total score, weekly change or any pillar, highest or lowest first.
+Missing changes and unscored companies stay last. Use the watchlist button beside a
+row without opening the company. Company names are links, so keyboard navigation and
+opening a stock in a new tab work too.
+
+The URL keeps the selected tab, filters, results page, sort, card/table view and Discover
+screen. Browser Back/Forward follows deliberate view changes; typing a filter does not
+create an entry for every keystroke. Stock links carry a **Back to results** destination.
+Within the same browser tab, returning also restores the saved scroll position.
+
+Stock pages show risks and data limitations near the overview, with the weekly score
+beside the current score's retrieval date. Section links lead to the score breakdown,
+financials, news and sources. Expand a pillar to read its checks, or use **Show all checks**.
+The TTT comparison is optional and collapsed initially.
 
 > Educational tool, not investment advice. Data is delayed and may be wrong.
 

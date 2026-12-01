@@ -1,5 +1,5 @@
 import { hasLimitedHistory, MIN_HISTORY_YEARS } from "./scoring/types";
-import type { RadarRow, Snapshot } from "./snapshot";
+import { rank, type RadarRow, type Snapshot } from "./snapshot";
 import type { TrendState } from "./trend";
 import { median } from "./util";
 
@@ -11,6 +11,16 @@ import { median } from "./util";
 
 export type UniverseId = "all" | "sp500" | "ndx";
 export type HistoryFilter = "all" | "full" | "limited";
+
+export const RESEARCH_TABS = [
+  { id: "radar", label: "On the Radar" },
+  { id: "ranking", label: "Full ranking" },
+  { id: "portfolio", label: "My portfolio" },
+  { id: "watchlist", label: "Watchlist" },
+  { id: "lists", label: "My lists" },
+  { id: "discover", label: "Discover" },
+] as const;
+export type ResearchTab = (typeof RESEARCH_TABS)[number]["id"];
 
 export interface Filters {
   universe: UniverseId;
@@ -34,6 +44,43 @@ export const TRENDS: TrendState[] = ["Uptrend", "Recovering", "Mixed", "Weakenin
 export const MIN_SCORES = [0, 50, 65, 80] as const;
 /** Rows without a sector are grouped under this label rather than dropped. */
 export const NO_SECTOR = "Unclassified";
+
+export const SORTS = [
+  { id: "score", label: "Total score" },
+  { id: "delta", label: "Weekly change" },
+  { id: "value", label: "Value" },
+  { id: "growth", label: "Growth" },
+  { id: "quality", label: "Quality" },
+  { id: "health", label: "Financial health" },
+] as const;
+export type SortKey = (typeof SORTS)[number]["id"];
+export type SortOrder = "asc" | "desc";
+export const parseSort = (params: URLSearchParams): SortKey => SORTS.find((s) => s.id === params.get("sort"))?.id ?? "score";
+
+export function sortRows(rows: RadarRow[], key: SortKey, order: SortOrder): RadarRow[] {
+  const value = (r: RadarRow) => !r.scorable ? undefined : key === "score" ? r.score : key === "delta" ? r.delta : r.pillars[key];
+  return rank(rows).concat(rows.filter((r) => !r.scorable)).sort((a, b) => {
+    const av = value(a), bv = value(b);
+    // Missing changes and unscored companies stay last in either direction.
+    if (av == null || bv == null) return av == null && bv == null ? 0 : av == null ? 1 : -1;
+    return order === "asc" ? av - bv : bv - av;
+  });
+}
+
+export function resultPage(params: URLSearchParams): number {
+  const page = Number(params.get("page") ?? "1");
+  return Number.isSafeInteger(page) && page > 0 ? page - 1 : 0;
+}
+
+/** Stock links may return only to this application's results page, never an arbitrary URL. */
+export function resultsReturnTo(value: string | null): string {
+  return value && value.length <= 4096 && /^\/(?:\?[^#]*)?$/.test(value) ? value : "/";
+}
+
+export function stockHref(symbol: string, returnTo?: string): string {
+  const path = `/stock/${encodeURIComponent(symbol)}`;
+  return returnTo ? `${path}?from=${encodeURIComponent(resultsReturnTo(returnTo))}` : path;
+}
 
 const sectorOf = (r: RadarRow) => r.sector || NO_SECTOR;
 

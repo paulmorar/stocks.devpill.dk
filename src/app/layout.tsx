@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#1f2228", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#0c1018", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -20,7 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ModeProvider>
           <ListsProvider>
             <Header authOn={authMode() === "on"} />
-            <main>
+            <main id="main-content" className="app-main" tabIndex={-1}>
               <div className="wrap">{children}</div>
             </main>
             <footer className="footer">

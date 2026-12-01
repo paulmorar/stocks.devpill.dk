@@ -54,7 +54,7 @@ function weeklyLine(symbol: string, liveScore: number | undefined, snap: Snapsho
   if (!row.scorable) return `In the ${date} snapshot, but not scored.${stale}`;
   const ranked = rank(snap.rows);
   const pos = ranked.findIndex((x) => x.symbol === symbol) + 1;
-  const differs = liveScore !== undefined && liveScore !== row.score ? ` The live score here is ${liveScore} because it uses newer data.` : "";
+  const differs = liveScore !== undefined && liveScore !== row.score ? ` This page scores ${liveScore}; newer data or scoring changes can explain the difference.` : "";
   return `Scored ${row.score} in the ${date} snapshot, ranked ${pos} of ${ranked.length}.${differs}${stale}`;
 }
 

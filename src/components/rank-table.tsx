@@ -1,14 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { stockHref } from "@/lib/explore";
 import type { RadarRow } from "@/lib/snapshot";
 import { hasLimitedHistory, type PillarId } from "@/lib/scoring/types";
 import { TREND_ICON, type TrendState } from "@/lib/trend";
 import { signedPct } from "@/lib/util";
 import { useMode } from "./mode";
 import { HistoryBadge, Term } from "./ui";
-
-/** Ranked list in the layout of TTT's weekly "On the Radar" / "Portfolio Holdings Scores" posts. */
+import { useWatchlist } from "./lists";
+import { Icon } from "./icon";
 
 const PILLAR_COLS: { id: PillarId; label: string; max: number }[] = [
   { id: "value", label: "Value", max: 25 },
@@ -32,40 +34,66 @@ export function Delta({ d }: { d?: number | null }) {
   return <span className={`delta num ${d > 0 ? "band-lime" : "band-red"}`}>{d > 0 ? "▲" : "▼"}{Math.abs(d)}</span>;
 }
 
-export function RankTable({ rows, startRank = 1, showDelta = true }: { rows: RadarRow[]; startRank?: number; showDelta?: boolean }) {
+export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onOpen }: {
+  rows: RadarRow[]; startRank?: number; showDelta?: boolean; returnTo?: string; onOpen?: () => void;
+}) {
   const router = useRouter();
   const { mode } = useMode();
+  const watchlist = useWatchlist();
   return (
-    <div className="scroll-x">
+    <div className="ranking-results">
+      <div className="scroll-x">
       <table className="rank">
         <thead>
           <tr>
-            <th className="rank-no">#</th>
-            <th>Ticker</th>
-            <th>Score</th>
+            <th className="rank-no" title="Position in the current sort order">#</th>
+            <th>Company</th>
+            <th className="score-cell">Score <span className="faint">/100</span></th>
             {PILLAR_COLS.map((c) => (
               <th key={c.id} className="pcol">{c.label}</th>
             ))}
-            <th>Trend</th>
+            <th className="trend-col">Price trend</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.symbol} className="click" onClick={() => router.push(`/stock/${encodeURIComponent(r.symbol)}`)}>
+            <tr key={r.symbol} className="click" onClick={(e) => {
+              if (e.target instanceof Element && e.target.closest("a, button")) return;
+              onOpen?.();
+              router.push(stockHref(r.symbol, returnTo));
+            }}>
               <td className="faint num rank-no">{startRank + i}</td>
-              <td>
-                <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-                  <b className="ticker">{r.symbol}</b>
+              <td className="company-column">
+                <div className="company-cell">
+                <span className="company-avatar" aria-hidden="true">{r.symbol.slice(0, 2)}</span>
+                <div className="company-info">
+                <div className="company-ticker">
+                  <Link className="ticker stock-link" href={stockHref(r.symbol, returnTo)} onNavigate={onOpen} aria-label={`Open ${r.name} (${r.symbol})`}>
+                    <b>{r.symbol}</b>
+                  </Link>
                   {r.scorecard === "financials" && <span className="chip f-outline" title="Financials scorecard">F</span>}
                   {r.capexMode && <span className="chip capex-outline" title="Spending more than 2× depreciation">CAPEX</span>}
                   {r.flags.length > 0 && <span className="band-red" title={r.flags.join("\n")}>⚑{r.flags.length > 1 ? r.flags.length : ""}</span>}
                 </div>
-                <div className="tiny muted ellipsis">{r.name}</div>
+                <div className="company-name" title={r.name}>{r.name}</div>
+                <div className="mobile-trend"><TrendPill state={r.trend} /></div>
+                </div>
+                <button
+                  className="btn watch-action"
+                  aria-label={`${watchlist.has(r.symbol) ? "Remove" : "Add"} ${r.symbol} ${watchlist.has(r.symbol) ? "from" : "to"} watchlist`}
+                  aria-pressed={watchlist.has(r.symbol)}
+                  disabled={!watchlist.ready || watchlist.saving(r.symbol)}
+                  title={watchlist.has(r.symbol) ? "Remove from watchlist" : "Add to watchlist"}
+                  onClick={() => watchlist.has(r.symbol) ? watchlist.remove(r.symbol) : watchlist.add(r.symbol)}
+                >
+                  {watchlist.saving(r.symbol) ? <span className="tiny">…</span> : <Icon name="watchlist" size={17} />}
+                </button>
+                </div>
               </td>
-              <td>
+              <td className="score-cell">
                 {r.scorable ? (
                   <div className="row" style={{ gap: 8, flexWrap: "nowrap", alignItems: "baseline" }}>
-                    <span className={`big-score num band-${r.band}`}>{r.score}</span>
+                    <span className={`big-score num score-${r.band}`}>{r.score}</span>
                     {showDelta && <Delta d={r.delta} />}
                   </div>
                 ) : (
@@ -91,14 +119,14 @@ export function RankTable({ rows, startRank = 1, showDelta = true }: { rows: Rad
                           <span className="faint">/{c.max}</span>
                         </span>
                         <div className="bar" style={{ marginTop: 4 }}>
-                          <i className="bg-lime" style={{ width: `${(v / c.max) * 100}%` }} />
+                          <i className="pillar-fill" style={{ width: `${(v / c.max) * 100}%` }} />
                         </div>
                       </>
                     ) : null}
                   </td>
                 );
               })}
-              <td>
+              <td className="trend-col">
                 <TrendPill state={r.trend} />
                 <div className="tiny muted num rsline" style={{ marginTop: 3 }}>
                   RS {r.rs !== undefined ? signedPct(r.rs) : "—"} · Ind {r.ind !== undefined ? signedPct(r.ind) : "—"}
@@ -108,6 +136,9 @@ export function RankTable({ rows, startRank = 1, showDelta = true }: { rows: Rad
           ))}
         </tbody>
       </table>
+      </div>
+      <details className="table-guide">
+        <summary>Understanding scores and labels</summary>
       <div className="legend tiny muted">
         <span><i className="sw bg-lime" /> 80+</span>
         <span><i className="sw bg-green" /> 65 to 79</span>
@@ -133,6 +164,7 @@ export function RankTable({ rows, startRank = 1, showDelta = true }: { rows: Rad
           </>
         )}
       </p>
+      </details>
     </div>
   );
 }
