@@ -27,6 +27,14 @@ button, input, select { font: inherit; }
 button { color: inherit; cursor: pointer; }
 button:disabled { opacity: .45; cursor: not-allowed; }
 input, select { color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; min-height: 42px; max-width: 100%; }
+select {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23a7b5c8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 12px;
+}
 input::placeholder { color: var(--faint); }
 :where(a, button, input, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 h1, h2, h3 { line-height: 1.25; margin: 0 0 10px; font-weight: 650; letter-spacing: -.025em; }
@@ -123,7 +131,7 @@ main section[id] { scroll-margin-top: calc(var(--toolbar-height) + 70px); }
 .snapshot-details > summary { color: var(--muted); }
 .results-sort { margin: 10px 0 0 auto; justify-content: flex-end; font-size: 12px; }
 .results-sort label { color: var(--muted); }
-.results-sort select { margin-left: 5px; padding: 8px 10px; min-height: 38px; }
+.results-sort select { margin-left: 5px; padding: 8px 34px 8px 10px; min-height: 38px; }
 .filters { align-items: flex-end; padding: 12px 0; gap: 12px; border-top: 1px solid var(--line); }
 .filter-field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 120px; }
 .filter-field > span { color: var(--muted); font-size: 11px; }
@@ -341,7 +349,7 @@ input[type="checkbox"] { min-height: auto; accent-color: var(--accent); }
   .filter-options.expanded { display: flex; }
   .filters .filters-toggle { display: inline-flex; min-height: 44px; }
   .filter-field { min-width: 100px; }
-  .filter-field select { font-size: 12px; padding-inline: 8px; }
+  .filter-field select { font-size: 12px; padding-inline: 8px 34px; }
   .results-pagination .btn { padding-inline: 10px; }
   .results-pagination [role="status"] { font-size: 11px; }
   table.rank { min-width: 0; }
@@ -391,4 +399,7 @@ input[type="checkbox"] { min-height: auto; accent-color: var(--accent); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (forced-colors: active) {
+  select { appearance: auto; background-image: none; }
 }
