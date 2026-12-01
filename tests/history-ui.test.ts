@@ -1,26 +1,70 @@
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { Disclaimer, HistoryBadge, ScoreCardMini } from "@/components/ui";
+import { Disclaimer, HistoryBadge, ScoreCardMini, Term } from "@/components/ui";
 import { RankTable } from "@/components/rank-table";
 import type { LongTermReport } from "@/lib/analyze";
 import { demoCompany } from "@/lib/data/demo";
 import { scoreCompany } from "@/lib/scoring/engine";
 import { summarize } from "@/lib/scoring/summary";
+import { computeTrend } from "@/lib/trend";
 import { rank, toRow, withDeltas, type Snapshot } from "@/lib/snapshot";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/mode", () => ({ useMode: () => ({ mode: "expert" }) }));
+vi.mock("@/components/lists", () => ({
+  useWatchlist: () => ({ ready: true, has: () => false, saving: () => false, add: vi.fn(), remove: vi.fn() }),
+}));
 
 function report(years: number): LongTermReport {
   const company = structuredClone(demoCompany("NWSW"));
   if (!company) throw new Error("Missing NWSW fixture");
   company.annual = company.annual.slice(-years);
   const score = scoreCompany(company);
-  return { ...company, score, summary: summarize(company.profile.name, score) };
+  return {
+    ...company, score, summary: summarize(company.profile.name, score),
+    trend: computeTrend(company.prices, company.prices, company.prices),
+  };
 }
 
+describe("accessible research controls", () => {
+  it("gives repeated terms separate keyboard-operable definition targets", () => {
+    const html = renderToStaticMarkup(createElement(Fragment, null,
+      createElement(Term, { id: "pe" }), createElement(Term, { id: "pe" }),
+    ));
+    const targets = [...html.matchAll(/popovertarget="([^"]+)"/gi)].map((match) => match[1]);
+    expect(targets).toHaveLength(2);
+    expect(new Set(targets).size).toBe(2);
+    for (const id of targets) expect(html).toContain(`id="${id}" popover="auto"`);
+    expect(html.match(/<button type="button"/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="Explain P/E (price-to-earnings)"');
+  });
+
+  it("does not nest definition buttons inside company card links", () => {
+    const r = report(5);
+    expect(r.trend).toBeDefined();
+    const html = renderToStaticMarkup(createElement(ScoreCardMini, { r }));
+    expect(html).toContain('href="/stock/NWSW"');
+    expect(html).toContain("RS");
+    expect(html).toContain("Ind");
+    expect(html).not.toContain("<button");
+    expect(html).not.toMatch(/popovertarget/i);
+  });
+});
+
 describe("limited-history reporting", () => {
+  it("offers stock links with return context and a separate accessible watchlist action", () => {
+    const r = report(5);
+    const from = "/?tab=ranking&page=3";
+    const html = renderToStaticMarkup(createElement(RankTable, { rows: [toRow(r)], returnTo: from }));
+    expect(html).toContain('href="/stock/NWSW?from=%2F%3Ftab%3Dranking%26page%3D3"');
+    expect(html).toContain('aria-label="Open Northwind Software (demo) (NWSW)"');
+    expect(html).toContain('aria-label="Add NWSW to watchlist"');
+    expect(html).toContain('aria-pressed="false"');
+    expect(renderToStaticMarkup(createElement(ScoreCardMini, { r, returnTo: from }))).toContain(
+      'href="/stock/NWSW?from=%2F%3Ftab%3Dranking%26page%3D3"',
+    );
+  });
   it("preserves history metadata through snapshot serialization and ranking", () => {
     const row = toRow(report(4), ["SP500"]);
     expect(JSON.parse(JSON.stringify(row))).toMatchObject({

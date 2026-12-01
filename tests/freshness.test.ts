@@ -64,7 +64,7 @@ describe("data freshness panel", () => {
     };
     const html = renderToStaticMarkup(createElement(DataFreshness, { r, snap, now: monday }));
     expect(html).toContain(`Scored ${row.score} in the Nov 22, 2026 snapshot, ranked 2 of 2.`);
-    expect(html).toContain(`The live score here is ${r.score.total} because it uses newer data.`);
+    expect(html).toContain(`This page scores ${r.score.total}; newer data or scoring changes can explain the difference.`);
   });
 
   it("flags a missed weekly scan and a stock outside the snapshot", () => {

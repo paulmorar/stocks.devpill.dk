@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { clearClientCache, fetchJson, useRecent } from "@/lib/client";
 import { isSearchShortcut, latestGate, moveHighlight } from "@/lib/search";
 import { usePortfolio, useWatchlist } from "./lists";
 import { ModeToggle } from "./mode";
+import { RESEARCH_TABS, resultsReturnTo } from "@/lib/explore";
+import { Icon } from "./icon";
 
 type Hit = { symbol: string; name: string; exchange: string; type: string };
 type Item = { symbol: string; name?: string; note?: string };
@@ -96,6 +98,7 @@ function SearchBox() {
       }}
     >
       <input
+        id="stock-search"
         ref={input}
         placeholder="Search ticker or company"
         value={q}
@@ -123,6 +126,7 @@ function SearchBox() {
         aria-label="Search stocks"
         aria-describedby="search-status"
       />
+      <span className="search-icon"><Icon name="search" size={18} /></span>
       {shortcut && !q && <kbd className="kbd" aria-hidden>{shortcut}</kbd>}
       <span id="search-status" className="sr-only" aria-live="polite">
         {status === "done" ? `${items.length} result${items.length === 1 ? "" : "s"}` : message}
@@ -176,6 +180,36 @@ function SearchBox() {
   );
 }
 
+function ResearchNavigation() {
+  const path = usePathname();
+  const params = useSearchParams();
+  const from = path.startsWith("/stock") ? new URLSearchParams(resultsReturnTo(params.get("from")).split("?")[1]) : params;
+  const active = RESEARCH_TABS.find((t) => t.id === from.get("tab"))?.id ?? "radar";
+  const researching = path === "/" || path.startsWith("/stock");
+  return (
+    <nav aria-label="Research navigation">
+      {[
+        { label: "Research", tabs: RESEARCH_TABS.filter((t) => ["radar", "ranking", "discover"].includes(t.id)) },
+        { label: "My workspace", tabs: RESEARCH_TABS.filter((t) => ["watchlist", "portfolio", "lists"].includes(t.id)) },
+      ].map((group) => (
+        <div className="nav-group" key={group.label}>
+          <div className="nav-label">{group.label}</div>
+          {group.tabs.map((t) => (
+            <Link key={t.id} href={`/?tab=${t.id}`} className={researching && active === t.id ? "active" : ""}
+              aria-current={researching && active === t.id ? "page" : undefined}>
+              <Icon name={t.id} /><span>{t.label}</span>
+            </Link>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function Brand() {
+  return <><span className="brand-mark"><Icon name="day" size={22} /></span><span>Stock Scout<span className="brand-sub">Research workspace</span></span></>;
+}
+
 export function Header({ authOn = false }: { authOn?: boolean }) {
   const path = usePathname();
   if (path === "/login") {
@@ -183,32 +217,43 @@ export function Header({ authOn = false }: { authOn?: boolean }) {
       <header className="header">
         <div className="wrap">
           <span className="brand">
-            <span aria-hidden>🚀</span> Stock Scout
+            <Brand />
           </span>
         </div>
       </header>
     );
   }
   const nav = [
-    { href: "/", label: "Long-term" },
-    { href: "/day", label: "Day trading" },
-    { href: "/learn", label: "Learn" },
-  ];
+    { href: "/", label: "Research", icon: "ranking" },
+    { href: "/day", label: "Day trading", icon: "day" },
+    { href: "/learn", label: "Learn", icon: "learn" },
+  ] as const;
   return (
-    <header className="header">
+    <>
+    <a className="skip-link" href="#main-content">Skip to content</a>
+    <aside className="workspace-sidebar">
+      <Link href="/" className="brand"><Brand /></Link>
+      <Suspense fallback={<div className="nav-label">Research</div>}><ResearchNavigation /></Suspense>
+      <nav className="nav-group" aria-label="Tools">
+        <div className="nav-label">Tools &amp; learning</div>
+        {nav.slice(1).map((n) => (
+          <Link key={n.href} href={n.href} className={path.startsWith(n.href) ? "active" : ""}
+            aria-current={path.startsWith(n.href) ? "page" : undefined}>
+            <Icon name={n.icon} /><span>{n.label}</span>
+          </Link>
+        ))}
+      </nav>
+      <div className="sidebar-note">
+        <Icon name="shield" />
+        <p>Research, not recommendations.<br /><span>Every score has a story. Read the checks before drawing conclusions.</span></p>
+      </div>
+    </aside>
+    <header className="header workspace-toolbar">
       <div className="wrap">
-        <Link href="/" className="brand">
-          <span aria-hidden>🚀</span> Stock Scout
-        </Link>
-        <nav className="nav">
-          {nav.map((n) => (
-            <Link key={n.href} href={n.href} className={(n.href === "/" ? path === "/" || path.startsWith("/stock") : path.startsWith(n.href)) ? "active" : ""}>
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="spacer" />
+        <Link href="/" className="brand mobile-brand" aria-label="Stock Scout home"><Brand /></Link>
+        <span className="toolbar-context">{path.startsWith("/day") ? "Market scanner" : path.startsWith("/learn") ? "Learning centre" : "Research workspace"}</span>
         <SearchBox />
+        <div className="toolbar-actions">
         <ModeToggle />
         {authOn && (
           <form
@@ -224,7 +269,17 @@ export function Header({ authOn = false }: { authOn?: boolean }) {
             <button className="linkish" type="submit" title="Sign out">Sign out</button>
           </form>
         )}
+        </div>
       </div>
     </header>
+    <nav className="mobile-nav" aria-label="Main navigation">
+      {nav.map((n) => {
+        const active = n.href === "/" ? path === "/" || path.startsWith("/stock") : path.startsWith(n.href);
+        return <Link key={n.href} href={n.href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
+          <Icon name={n.icon} size={19} /><span>{n.label}</span>
+        </Link>;
+      })}
+    </nav>
+    </>
   );
 }

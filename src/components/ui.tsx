@@ -1,22 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { GLOSSARY } from "@/lib/glossary";
 import type { LongTermReport } from "@/lib/analyze";
 import { hasLimitedHistory, type Band, type PillarResult } from "@/lib/scoring/types";
 import { TREND_ICON, type TrendResult } from "@/lib/trend";
 import { signedPct } from "@/lib/util";
 import { useMode } from "./mode";
+import { stockHref } from "@/lib/explore";
+import { Icon, type IconName } from "./icon";
 
 export function Term({ id, children }: { id: keyof typeof GLOSSARY; children?: ReactNode }) {
   const g = GLOSSARY[id];
   const { mode } = useMode();
+  const tipId = useId();
+  const tip = useRef<HTMLSpanElement>(null);
   if (!g) return <>{children}</>;
   return (
-    <span className="term" tabIndex={0}>
-      {children ?? g.term}
-      <span className="tip" role="tooltip">
+    <span onKeyDown={(e) => {
+      if (e.key === "Escape") tip.current?.hidePopover();
+    }}>
+      <button type="button" className="term" popoverTarget={tipId} aria-label={`Explain ${g.term}`}>
+        {children ?? g.term}
+      </button>
+      <span ref={tip} className="term-popover" id={tipId} popover="auto">
         <b>{g.term}</b>
         <br />
         {mode === "expert" ? g.expert : g.simple}
@@ -25,37 +33,17 @@ export function Term({ id, children }: { id: keyof typeof GLOSSARY; children?: R
   );
 }
 
-/**
- * Score dial — a nod to the GME "moon ride" rocket. The rocket points from
- * down-right (0) through level (50) to straight up (100).
- */
-export function RocketGauge({ score, band, size = 150 }: { score: number; band: Band; size?: number }) {
-  const angle = -90 + (score / 100) * 180; // -90 = left, 90 = right on the arc
+export function ScoreGauge({ score, band, size = 136 }: { score: number; band: Band; size?: number }) {
   const color = `var(--${band})`;
-  const r = 60;
-  const cx = 75;
-  const cy = 78;
-  const arc = (from: number, to: number) => {
-    const a0 = ((from - 90) * Math.PI) / 180;
-    const a1 = ((to - 90) * Math.PI) / 180;
-    return `M ${cx + r * Math.cos(a0)} ${cy + r * Math.sin(a0)} A ${r} ${r} 0 0 1 ${cx + r * Math.cos(a1)} ${cy + r * Math.sin(a1)}`;
-  };
   return (
-    <svg width={size} height={size * 0.68} viewBox="0 0 150 102" role="img" aria-label={`Score ${score} out of 100`}>
-      <path d={arc(-90, 90)} stroke="var(--panel-2)" strokeWidth="10" fill="none" strokeLinecap="round" />
-      <path d={arc(-90, -90 + (Math.max(score, 1) / 100) * 180)} stroke={color} strokeWidth="10" fill="none" strokeLinecap="round" />
-      <g transform={`translate(${cx} ${cy}) rotate(${angle})`}>
-        <g transform="translate(0 -36)">
-          <path d="M0 -14 C5 -9 6 -2 5 6 L-5 6 C-6 -2 -5 -9 0 -14 Z" fill="#eef0f4" />
-          <circle cx="0" cy="-3" r="2.2" fill="#61dafb" />
-          <path d="M-5 2 L-9 9 L-5 7 Z M5 2 L9 9 L5 7 Z" fill="#f2555d" />
-          <path d="M-3 7 L0 13 L3 7 Z" fill="#f4b740" />
-        </g>
-      </g>
-      <text x={cx} y={cy + 4} textAnchor="middle" fontSize="30" fontWeight="800" fill={color} className="num">
+    <svg width={size} height={size} viewBox="0 0 120 120" className="score-gauge" role="img" aria-label={`Score ${score} out of 100`}>
+      <circle cx="60" cy="60" r="51" stroke="var(--panel-2)" strokeWidth="6" fill="none" />
+      <circle cx="60" cy="60" r="51" stroke={color} strokeWidth="6" fill="none"
+        pathLength="100" strokeDasharray={`${score} 100`} strokeLinecap="round" transform="rotate(-90 60 60)" />
+      <text x="60" y="61" textAnchor="middle" fontSize="34" fontWeight="650" fill="var(--text)" className="num">
         {score}
       </text>
-      <text x={cx} y={cy + 20} textAnchor="middle" fontSize="10" fill="var(--muted)">
+      <text x="60" y="80" textAnchor="middle" fontSize="10" fill="var(--muted)">
         out of 100
       </text>
     </svg>
@@ -87,11 +75,11 @@ export function TrendBadge({ t, compact = false }: { t?: TrendResult; compact?: 
     <div>
       <span className={`trend trend-${t.state}`}>{TREND_ICON[t.state]} {t.state}</span>
       <div className="tiny muted num">
-        <Term id="rs">RS</Term> {t.rs !== undefined ? signedPct(t.rs) : "—"}
+        {compact ? "RS" : <Term id="rs">RS</Term>} {t.rs !== undefined ? signedPct(t.rs) : "—"}
         {!compact || t.ind !== undefined ? (
           <>
             {" · "}
-            <Term id="ind">Ind</Term> {t.ind !== undefined ? signedPct(t.ind) : "—"}
+            {compact ? "Ind" : <Term id="ind">Ind</Term>} {t.ind !== undefined ? signedPct(t.ind) : "—"}
           </>
         ) : null}
       </div>
@@ -123,10 +111,10 @@ export function Chips({ r }: { r: LongTermReport }) {
   );
 }
 
-export function ScoreCardMini({ r, delta }: { r: LongTermReport; delta?: number }) {
+export function ScoreCardMini({ r, delta, returnTo, onOpen }: { r: LongTermReport; delta?: number; returnTo?: string; onOpen?: () => void }) {
   const s = r.score;
   return (
-    <Link href={`/stock/${encodeURIComponent(r.profile.symbol)}`} className="card">
+    <Link href={stockHref(r.profile.symbol, returnTo)} className="card" onNavigate={onOpen}>
       <div className="top">
         <div>
           <div style={{ fontWeight: 700 }}>{r.profile.symbol}</div>
@@ -156,6 +144,16 @@ export function ScoreCardMini({ r, delta }: { r: LongTermReport; delta?: number 
 
 export function SkeletonCard() {
   return <div className="skeleton" style={{ height: 178 }} />;
+}
+
+export function EmptyState({ title, icon = "search", children }: { title: string; icon?: IconName; children: ReactNode }) {
+  return (
+    <div className="empty-state">
+      <span className="empty-icon"><Icon name={icon} size={26} /></span>
+      <h3>{title}</h3>
+      <div className="muted">{children}</div>
+    </div>
+  );
 }
 
 /** Marks cached data on screen while a newer copy loads in the background. */

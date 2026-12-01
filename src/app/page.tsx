@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { LONG_TERM, reportUrl, scoreDelta, useCached, useMany, useSnapshot } from "@/lib/client";
 import type { LongTermReport } from "@/lib/analyze";
-import { applyFilters, availableUniverses, DEFAULT_FILTERS, filtersToParams, type Filters, inUniverse, overview, parseFilters, UNIVERSES } from "@/lib/explore";
+import { applyFilters, availableUniverses, DEFAULT_FILTERS, filtersToParams, type Filters, inUniverse, overview, parseFilters, parseSort, RESEARCH_TABS as TABS, type ResearchTab as Tab, resultPage, sortRows, SORTS, type SortKey, type SortOrder, stockHref, UNIVERSES } from "@/lib/explore";
 import { COMPANY_CACHE_HOURS } from "@/lib/freshness";
 import { rank, type RadarRow, toRow } from "@/lib/snapshot";
 import { TTT_PORTFOLIO } from "@/data/ttt-reference";
@@ -14,21 +15,21 @@ import { ListsSync, NamedLists, useLists, usePortfolio, useWatchlist } from "@/c
 import { Only, useMode } from "@/components/mode";
 import { ListNews } from "@/components/news";
 import { RankTable } from "@/components/rank-table";
-import { Disclaimer, ScoreCardMini, SkeletonCard, Term, Updating } from "@/components/ui";
+import { Disclaimer, EmptyState, ScoreCardMini, SkeletonCard, Updating } from "@/components/ui";
+import { Icon } from "@/components/icon";
 
 type Meta = { demo: boolean; fmp: boolean; sec: boolean; demoSymbols: string[] };
 const NO_META: Meta = { demo: false, fmp: false, sec: false, demoSymbols: [] };
-type Tab = "radar" | "ranking" | "portfolio" | "watchlist" | "lists" | "discover";
 type ScreenId = "undervalued_large_caps" | "growth_technology_stocks" | "aggressive_small_caps" | "undervalued_growth_stocks";
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "radar", label: "On the Radar" },
-  { id: "ranking", label: "Full ranking" },
-  { id: "portfolio", label: "My portfolio" },
-  { id: "watchlist", label: "Watchlist" },
-  { id: "lists", label: "My lists" },
-  { id: "discover", label: "Discover" },
-];
+const DESCRIPTIONS: Record<Tab, string> = {
+  radar: "High-scoring businesses to research. A strong score is not a buy signal.",
+  ranking: "See how companies measure up. Compare the business score with the price trend.",
+  portfolio: "A health check for the businesses you own, not a tracker of investment returns.",
+  watchlist: "Keep your research shortlist close. Follow the businesses you want to understand.",
+  lists: "Organize companies around the questions you are researching.",
+  discover: "Find candidates beyond the weekly ranking, then look at what is behind each score.",
+};
 const SCREENS: { id: ScreenId; label: string }[] = [
   { id: "undervalued_large_caps", label: "Undervalued large caps" },
   { id: "growth_technology_stocks", label: "Growth tech" },
@@ -41,6 +42,21 @@ const fmtDate = (d?: string) =>
   d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
 
 export default function Home() {
+  return <Suspense fallback={<div className="skeleton" style={{ height: 300 }} />}><Results /></Suspense>;
+}
+
+function Results() {
+  const searchParams = useSearchParams();
+  const params = new URLSearchParams(searchParams.toString());
+  const tab = TABS.find((t) => t.id === params.get("tab"))?.id ?? "radar";
+  const screenId = SCREENS.find((s) => s.id === params.get("screen"))?.id ?? "undervalued_large_caps";
+  const view = params.get("view") === "cards" ? "cards" : "table";
+  const filters = parseFilters(params);
+  const listId = params.get("list") ?? undefined;
+  const sort = parseSort(params);
+  const order: SortOrder = params.get("order") === "asc" ? "asc" : "desc";
+  const page = resultPage(params);
+  const returnTo = `/${params.size ? `?${params}` : ""}`;
   const { mode } = useMode();
   const wl = useWatchlist();
   const pf = usePortfolio();
@@ -48,61 +64,67 @@ export default function Home() {
   const { snap, error: snapErr, updating: snapUpdating } = useSnapshot();
   const metaQ = useCached<Meta>("/api/meta", LONG_TERM);
   const meta = metaQ.data ?? (metaQ.error ? NO_META : undefined);
-  const [tab, setTab] = useState<Tab>("radar");
-  const [screenId, setScreenId] = useState<ScreenId>("undervalued_large_caps");
-  const [view, setView] = useState<"table" | "cards">("table");
-  const [page, setPage] = useState(0);
-  const [filters, setFiltersState] = useState<Filters>(DEFAULT_FILTERS);
-  const [listId, setListId] = useState<string>();
   const [urlRead, setUrlRead] = useState(false);
-  const [introHidden, setIntroHidden] = useState(false);
   const named = lists.doc.lists.filter((l) => l.kind === "custom");
   const selectedList = named.find((l) => l.id === listId) ?? named[0];
 
   useEffect(() => {
-    // A shared or reopened URL wins over the tab remembered in this browser.
-    const params = new URLSearchParams(window.location.search);
-    setFiltersState(parseFilters(params));
-    setListId(params.get("list") ?? undefined);
+    const initial = new URLSearchParams(window.location.search);
     try {
-      const t = params.get("tab") ?? localStorage.getItem("scout:tab");
-      if (TABS.some((x) => x.id === t)) setTab(t as Tab);
+      const t = localStorage.getItem("scout:tab");
+      // Only a bare home URL uses the last view; a shared URL is authoritative.
+      if (!initial.size && TABS.some((x) => x.id === t)) initial.set("tab", t!);
       const v = localStorage.getItem("scout:view");
-      if (v === "cards" || v === "table") setView(v);
-      setIntroHidden(localStorage.getItem("scout:intro") === "hidden");
+      if (!window.location.search && v === "cards") initial.set("view", v);
     } catch {}
+    if (initial.size) window.history.replaceState(null, "", `/?${initial}`);
     setUrlRead(true);
   }, []);
 
-  // Keep the view in the URL so it can be reopened or shared. replaceState adds no history entry per keystroke.
-  useEffect(() => {
-    if (!urlRead) return;
-    const params = filtersToParams(filters, new URLSearchParams(window.location.search));
-    if (tab === "radar") params.delete("tab");
-    else params.set("tab", tab);
-    if (tab === "lists" && selectedList) params.set("list", selectedList.id);
-    else params.delete("list");
-    const qs = params.toString();
-    const next = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
-    if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(null, "", next);
-  }, [tab, filters, urlRead, selectedList]);
+  const updateParams = (next: URLSearchParams, replace = false) => {
+    const href = `/${next.size ? `?${next}` : ""}`;
+    if (href !== `${window.location.pathname}${window.location.search}`) {
+      if (replace) window.history.replaceState(null, "", href);
+      else window.history.pushState(null, "", href);
+    }
+  };
+  const change = (key: string, value: string, resetPage = true) => {
+    const next = new URLSearchParams(params);
+    next.set(key, value);
+    if (resetPage) next.delete("page");
+    updateParams(next);
+  };
 
   const setFilters = (f: Filters) => {
-    setFiltersState(f);
-    setPage(0);
+    const next = filtersToParams(f, new URLSearchParams(params));
+    next.delete("page");
+    updateParams(next, f.q !== filters.q);
   };
   const pickTab = (t: Tab) => {
-    setTab(t);
-    setPage(0);
+    change("tab", t);
     try {
       localStorage.setItem("scout:tab", t);
     } catch {}
   };
   const pickView = (v: "table" | "cards") => {
-    setView(v);
+    change("view", v, false);
     try {
       localStorage.setItem("scout:view", v);
     } catch {}
+  };
+  const pickSort = (key: SortKey, direction: SortOrder) => {
+    const next = new URLSearchParams(params);
+    next.set("sort", key);
+    next.set("order", direction);
+    next.delete("page");
+    updateParams(next);
+  };
+  const rememberPosition = () => {
+    try {
+      sessionStorage.setItem("scout:results-position", JSON.stringify({ url: returnTo, y: window.scrollY }));
+    } catch (e) {
+      console.warn("Could not save results position", e);
+    }
   };
 
   const screenQ = useCached<{ symbol: string }[]>(tab === "discover" && !meta?.demo ? `/api/screen?id=${screenId}&count=25` : undefined, LONG_TERM);
@@ -119,7 +141,8 @@ export default function Home() {
   const universeRows = useMemo(() => snapRows.filter((r) => inUniverse(r, universe) === true), [snapRows, universe]);
   const universeLabel = universe === "all" ? (snap?.universe ?? "S&P 500 + Nasdaq 100") : (UNIVERSES.find((u) => u.id === universe)?.label ?? "");
   const sectorOverview = useMemo(() => (snap ? overview(snap, universe) : undefined), [snap, universe]);
-  const rankingRows = useMemo(() => applyFilters(snapRows, { ...filters, universe }), [snapRows, filters, universe]);
+  const rankingRows = sortRows(applyFilters(snapRows, { ...filters, universe }), sort, order);
+  const currentPage = snap ? Math.min(page, Math.max(0, Math.ceil(rankingRows.length / PAGE) - 1)) : page;
 
   // Lists scored live, on request.
   const liveSymbols = useMemo(() => {
@@ -150,14 +173,37 @@ export default function Home() {
     }),
   ).concat(liveReports.filter((r) => !r.score.scorable).map((r) => toRow(r)));
 
-  const radar = universeRows.filter((r) => r.score >= 80);
+  const radarAll = universeRows.filter((r) => r.score >= 80);
+  const radar = sortRows(applyFilters(radarAll, { ...filters, universe }), sort, order);
   const turningUp = universeRows.filter((r) => r.score >= 65 && r.trend === "Recovering").slice(0, 12);
   const holdingsWarn = tab === "portfolio" ? liveRows.filter((r) => r.trend === "Downtrend" || r.flags.length > 0) : [];
+  const sortedLiveRows = sortRows(liveRows, sort, order);
+  const resultsReady = snapshotTab ? !!snap : !!meta &&
+    (tab === "discover" ? meta.demo || !!screenQ.data || !!screenErr : lists.ready) &&
+    liveSymbols.every((symbol) => data[symbol] || errors[symbol]);
+  const positionRestored = useRef(false);
+  useEffect(() => {
+    if (!urlRead || positionRestored.current || !resultsReady) return;
+    positionRestored.current = true;
+    try {
+      const raw = sessionStorage.getItem("scout:results-position");
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved.url !== returnTo || !Number.isFinite(saved.y) || saved.y < 0) return;
+      const frame = requestAnimationFrame(() => {
+        window.scrollTo(0, saved.y);
+        sessionStorage.removeItem("scout:results-position");
+      });
+      return () => { cancelAnimationFrame(frame); positionRestored.current = false; };
+    } catch (e) {
+      console.warn("Could not restore results position", e);
+    }
+  }, [urlRead, resultsReady, returnTo]);
 
   const title =
     tab === "radar" ? "On the Radar"
     : tab === "ranking" ? "Full ranking"
-    : tab === "portfolio" ? "Portfolio holdings scores"
+    : tab === "portfolio" ? "My portfolio"
     : tab === "watchlist" ? "Watchlist"
     : tab === "lists" ? (selectedList?.name ?? "My lists")
     : "Discover";
@@ -165,84 +211,86 @@ export default function Home() {
     snapshotTab && !snap
       ? "Loading the weekly ranking…"
       : tab === "radar"
-        ? `All ${radar.length} scoring 80+ · ${universeLabel}`
+        ? `${radar.length} of ${radarAll.length} scoring 80+ · ${universeLabel}`
         : tab === "ranking"
           ? `${rankingRows.length} of ${universeRows.length} ranked · ${universeLabel}`
           : tab === "lists" && !selectedList
             ? "No named lists yet"
             : `${liveRows.length} stocks · scored live`;
 
+  if (!urlRead) return <div className="skeleton" style={{ height: 300 }} />;
+
   return (
-    <div className="stack">
-      {introHidden ? (
-        <div className="row between small">
-          <span className="muted">{meta?.demo ? "Demo mode: fictional sample companies." : ""}</span>
-          <button className="linkish" onClick={() => { setIntroHidden(false); try { localStorage.removeItem("scout:intro"); } catch {} }}>How does this work?</button>
+    <div className="stack research-page">
+      <section className="page-heading">
+        <div>
+          <div className="eyebrow">Long-term research</div>
+          <h1>{title}</h1>
+          <p className="muted">{DESCRIPTIONS[tab]}</p>
         </div>
-      ) : (
-      <section className="panel" style={{ position: "relative" }}>
-        <button className="linkish" style={{ position: "absolute", right: 14, top: 12 }} onClick={() => { setIntroHidden(true); try { localStorage.setItem("scout:intro", "hidden"); } catch {} }}>Hide</button>
-        <Only mode="beginner">
-          <h1>Is this a good company, at a fair price?</h1>
-          <p className="muted">
-            We score companies with enough financial history from 0 to 100. The score covers price, growth, profitability, and financial health.
-            The <b>trend</b> shows whether the stock price is rising or falling. A company can score well while its share price falls, so read both.
-          </p>
-          <p className="small muted" style={{ marginBottom: 0 }}>
-            <b>On the Radar</b> shows stocks in the S&amp;P 500 and Nasdaq 100 that score 80 or more. The weekly scan updates the list each weekend.
-            Open a row to see how we calculated its score. Hover over underlined terms such as <Term id="pe" /> to see a definition.
-          </p>
-        </Only>
-        <Only mode="expert">
-          <h1>Long-term scorecard</h1>
-          <p className="muted small" style={{ marginBottom: 0 }}>
-            The fundamentals score runs from 0 to 100: Value 25 · Growth 25 · Quality 30 · Health 20. Checks award partial credit, compare valuation
-            with the company&apos;s own history, and include TTM data in growth trends. Red flags cap scores at 59 or 39; F and CAPEX rules apply where relevant.
-            Price trend stays separate, using the 200-DMA, 12-1 RS, and industry-peer momentum. Weekly scans show changes since the previous snapshot.
-          </p>
-        </Only>
-        {meta?.demo && <div className="banner info small" style={{ marginTop: 8 }}>Demo mode: fictional sample companies with made-up numbers.</div>}
-        {meta && !meta.demo && !meta.fmp && !meta.sec && (
-          <p className="tiny faint" style={{ marginTop: 6, marginBottom: 0 }}>
-            Using Yahoo data only, about 4 years of reports. Set <code>SEC_USER_AGENT</code> to add up to 10 years from SEC EDGAR for US companies.
-          </p>
-        )}
+        <div className="heading-actions">
+          {meta?.demo && <span className="status-chip" title="Fictional companies with made-up numbers">Demo data</span>}
+          <Link className="btn" href="/learn"><Icon name="learn" size={17} /> How scoring works</Link>
+        </div>
       </section>
+
+      {snapshotTab && (
+        <dl className="overview-metrics" aria-label={`${universeLabel} summary`}>
+          <div><dt><Icon name="ranking" />Companies ranked</dt><dd>{snap ? universeRows.length : "—"}</dd><span>{universeLabel}</span></div>
+          <div><dt><Icon name="radar" />Score 80+</dt><dd className="band-lime">{snap ? radarAll.length : "—"}</dd><span>On the research radar</span></div>
+          <div><dt><Icon name="day" />In an uptrend</dt><dd>{snap ? universeRows.filter((r) => r.trend === "Uptrend").length : "—"}</dd><span>Price trend, not business score</span></div>
+          <div><dt><Icon name="info" />With red flags</dt><dd className="band-amber">{snap ? universeRows.filter((r) => r.flags.length > 0).length : "—"}</dd><span>Read the risks behind the score</span></div>
+        </dl>
       )}
 
-      <div className="row between">
-        <div className="tabs">
+      <div className="mobile-research-tabs">
+        <div className="tabs" role="group" aria-label="Research views">
           {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? "on" : ""} onClick={() => pickTab(t.id)}>
+            <button key={t.id} className={tab === t.id ? "on" : ""} aria-pressed={tab === t.id} onClick={() => pickTab(t.id)}>
               {t.label}
-              {t.id === "radar" && hasSnapshot ? ` · ${radar.length}` : ""}
+              {t.id === "radar" && hasSnapshot ? ` · ${radarAll.length}` : ""}
               {t.id === "portfolio" && pf.list.length ? ` · ${pf.list.length}` : ""}
             </button>
           ))}
         </div>
-        {!snapshotTab && (
-          <div className="view-toggle" role="group" aria-label="View">
-            <button className={view === "table" ? "on" : ""} onClick={() => pickView("table")}>Table</button>
-            <button className={view === "cards" ? "on" : ""} onClick={() => pickView("cards")}>Cards</button>
-          </div>
-        )}
       </div>
 
-      <section className="panel">
+      <section className="panel results-panel" aria-label="Company results">
         <div className="list-head">
           <div>
-            <div className="tiny muted" style={{ letterSpacing: ".18em", textTransform: "uppercase" }}>Stock Scout</div>
-            <h2 style={{ fontSize: 26, marginBottom: 0 }}>{title}</h2>
+            <h2>Company scores</h2>
+            <div className="small muted">{subtitle}</div>
           </div>
           <div className="meta">
-            {snapshotTab && snap?.date && <div className="num" style={{ fontWeight: 700 }}>{fmtDate(snap.date)}</div>}
-            {snapshotTab && snap?.date && <SnapshotAge snap={snap} />}
-            <div className="small muted">{subtitle}</div>
+            {snapshotTab && snap?.date && (
+              <details className="snapshot-details">
+                <summary>Weekly snapshot · {fmtDate(snap.date)}</summary>
+                <SnapshotAge snap={snap} />
+              </details>
+            )}
             {snapshotTab && snap?.previousDate && <div className="tiny faint">▲▼ vs {fmtDate(snap.previousDate)}</div>}
             {!snapshotTab && <div className="tiny faint">Company data is cached for up to {COMPANY_CACHE_HOURS} hours.</div>}
             <Updating on={snapshotTab ? snapUpdating : updating > 0 || screenQ.updating}>
               {snapshotTab ? "Checking for a newer ranking…" : updating > 0 ? `Updating ${updating} score${updating === 1 ? "" : "s"}…` : "Updating the list…"}
             </Updating>
+            {((snapshotTab && hasSnapshot) || liveRows.length > 0) && (
+              <div className="row results-sort">
+                <label>Sort by{" "}
+                  <select value={sort} onChange={(e) => pickSort(e.target.value as SortKey, order)}>
+                    {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                  </select>
+                </label>
+                <button className="btn" onClick={() => pickSort(sort, order === "desc" ? "asc" : "desc")}>
+                  {order === "desc" ? "Highest first" : "Lowest first"}
+                </button>
+                {!snapshotTab && (
+                  <div className="view-toggle" role="group" aria-label="View">
+                    <button className={view === "table" ? "on" : ""} aria-pressed={view === "table"} onClick={() => pickView("table")}>Table</button>
+                    <button className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => pickView("cards")}>Cards</button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -265,21 +313,42 @@ export default function Home() {
             You can use <i>My portfolio</i>, <i>Watchlist</i>, or <i>Discover</i> while you wait; those tabs fetch scores when you open them.
           </div>
         )}
-        {tab === "radar" && hasSnapshot && (radar.length ? <RankTable rows={radar} /> : <p className="muted">Nothing in the {universeLabel} scores 80+ this week.</p>)}
+        {snapshotTab && hasSnapshot && (
+          <>
+            <RankingFilters filters={filters} onChange={setFilters} />
+            {sectorOverview && (
+              <details className="sector-overview">
+                <summary>Explore sectors{filters.sector ? `: ${filters.sector}` : ""}</summary>
+                <SectorTiles overview={sectorOverview} label={universeLabel} active={filters.sector} onPick={(sector) => setFilters({ ...filters, sector })} />
+              </details>
+            )}
+          </>
+        )}
+        {tab === "radar" && hasSnapshot && (
+          radar.length ? <RankTable rows={radar} returnTo={returnTo} onOpen={rememberPosition} /> : (
+            <EmptyState title={radarAll.length ? "No companies match these filters" : "Nothing on the radar this week"}>
+              <p>{radarAll.length ? "Try a different trend or remove a filter to widen your search." : `No company in ${universeLabel} scores 80 or more.`}</p>
+              <button className="btn" onClick={() => radarAll.length ? setFilters({ ...DEFAULT_FILTERS, universe }) : pickTab("ranking")}>
+                {radarAll.length ? "Reset filters" : "Explore the full ranking"}
+              </button>
+            </EmptyState>
+          )
+        )}
         {tab === "ranking" && hasSnapshot && (
           <>
-            {sectorOverview && (
-              <SectorTiles overview={sectorOverview} label={universeLabel} active={filters.sector} onPick={(sector) => setFilters({ ...filters, sector })} />
-            )}
-            <RankingFilters filters={filters} onChange={setFilters} />
-            <div className="row" style={{ margin: "10px 0 8px" }}>
+            <div className="results-pagination">
               <span className="small muted" role="status">
-                {rankingRows.length ? `${page * PAGE + 1}–${Math.min(rankingRows.length, (page + 1) * PAGE)} of ${rankingRows.length}` : "No stocks match these filters."}
+                {rankingRows.length ? `${currentPage * PAGE + 1}–${Math.min(rankingRows.length, (currentPage + 1) * PAGE)} of ${rankingRows.length}` : "No stocks match these filters."}
               </span>
-              <button className="btn" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>← Prev</button>
-              <button className="btn" disabled={(page + 1) * PAGE >= rankingRows.length} onClick={() => setPage((p) => p + 1)}>Next →</button>
+              <button className="btn" disabled={currentPage === 0} onClick={() => change("page", String(currentPage), false)}>← Prev</button>
+              <button className="btn" disabled={(currentPage + 1) * PAGE >= rankingRows.length} onClick={() => change("page", String(currentPage + 2), false)}>Next →</button>
             </div>
-            {rankingRows.length > 0 && <RankTable rows={rankingRows.slice(page * PAGE, (page + 1) * PAGE)} startRank={page * PAGE + 1} />}
+            {rankingRows.length > 0 ? <RankTable rows={rankingRows.slice(currentPage * PAGE, (currentPage + 1) * PAGE)} startRank={currentPage * PAGE + 1} returnTo={returnTo} onOpen={rememberPosition} /> : (
+              <EmptyState title="No companies match these filters">
+                <p>Your filters may be too narrow. Reset them to see the selected index again.</p>
+                <button className="btn" onClick={() => setFilters({ ...DEFAULT_FILTERS, universe })}>Clear all filters</button>
+              </EmptyState>
+            )}
           </>
         )}
         {snapshotTab && turningUp.length > 0 && (
@@ -289,7 +358,7 @@ export default function Home() {
             {turningUp.map((r, i) => (
               <span key={r.symbol}>
                 {i > 0 && ", "}
-                <Link href={`/stock/${r.symbol}`}>{r.symbol}</Link> <span className="faint num">{r.score}</span>
+                <Link href={stockHref(r.symbol, returnTo)} onNavigate={rememberPosition}>{r.symbol}</Link> <span className="faint num">{r.score}</span>
               </span>
             ))}
           </p>
@@ -299,7 +368,7 @@ export default function Home() {
         {(tab === "portfolio" || tab === "watchlist" || tab === "lists") && <ListsSync />}
         {tab === "lists" && (
           <>
-            <NamedLists selected={selectedList} onSelect={(id) => (setListId(id), setPage(0))} />
+            <NamedLists selected={selectedList} onSelect={(id) => change("list", id ?? "")} />
             {lists.ready && !selectedList && (
               <p className="muted small">
                 Named lists group stocks the way you research them, for example &ldquo;Quality at a fair price&rdquo; or &ldquo;Earnings this month&rdquo;.
@@ -307,21 +376,29 @@ export default function Home() {
               </p>
             )}
             {selectedList && selectedList.symbols.length === 0 && !meta?.demo && (
-              <p className="muted small">This list is empty. Use the <b>Lists</b> button on any stock page to add stocks.</p>
+              <EmptyState title="Make this list your own" icon="lists">
+                <p>Find a company, then use its Lists button to add it here.</p>
+                <button className="btn primary" onClick={() => document.getElementById("stock-search")?.focus()}><Icon name="search" size={17} /> Find a company</button>
+              </EmptyState>
             )}
           </>
         )}
         {tab === "portfolio" && pf.ready && pf.list.length === 0 && !meta?.demo && (
-          <div className="banner info small">
-            Add the stocks you own with &ldquo;Add to portfolio&rdquo; on any stock page. They are ranked here like a weekly holdings report.{" "}
-            <button className="linkish" onClick={() => pf.addMany(TTT_PORTFOLIO)}>Or load The Traveling Trader&apos;s 19 holdings as an example.</button>
-          </div>
+          <EmptyState title="Get to know the businesses you own" icon="portfolio">
+            <p>Add companies to see their scores together. This view tracks business quality, not your investment returns.</p>
+            <button className="btn primary" onClick={() => document.getElementById("stock-search")?.focus()}><Icon name="search" size={17} /> Add a company</button>
+            <details className="sample-list">
+              <summary>Prefer to try an example?</summary>
+              <p className="small">This adds The Traveling Trader&apos;s 19 example holdings to your portfolio list.</p>
+              <button className="btn" onClick={() => pf.addMany(TTT_PORTFOLIO)}>Load example holdings</button>
+            </details>
+          </EmptyState>
         )}
         {tab === "discover" && !meta?.demo && (
           <div className="row" style={{ marginBottom: 10 }}>
             <div className="tabs">
               {SCREENS.map((s) => (
-                <button key={s.id} className={screenId === s.id ? "on" : ""} onClick={() => setScreenId(s.id)}>{s.label}</button>
+                <button key={s.id} className={screenId === s.id ? "on" : ""} aria-pressed={screenId === s.id} onClick={() => change("screen", s.id)}>{s.label}</button>
               ))}
             </div>
             <span className="tiny faint">Candidates from Yahoo&apos;s screen, scored here. {screenErr && <span className="band-red">Screen failed: {screenErr}</span>}</span>
@@ -333,16 +410,16 @@ export default function Home() {
             {holdingsWarn.map((r, i) => (
               <span key={r.symbol}>
                 {i > 0 && " · "}
-                <Link href={`/stock/${r.symbol}`}>{r.symbol}</Link>{" "}
+                <Link href={stockHref(r.symbol, returnTo)} onNavigate={rememberPosition}>{r.symbol}</Link>{" "}
                 {[r.trend === "Downtrend" ? "downtrend" : "", r.flags.length ? `${r.flags.length} red flag${r.flags.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ")}
               </span>
             ))}
           </div>
         )}
-        {!snapshotTab && liveRows.length > 0 && view === "table" && <RankTable rows={liveRows} />}
+        {!snapshotTab && liveRows.length > 0 && view === "table" && <RankTable rows={sortedLiveRows} returnTo={returnTo} onOpen={rememberPosition} />}
         {!snapshotTab && view === "cards" && (
           <div className="grid cards">
-            {liveRows.map((row) => data[row.symbol] && <ScoreCardMini key={row.symbol} r={data[row.symbol]!} delta={row.delta ?? undefined} />)}
+            {sortedLiveRows.map((row) => data[row.symbol] && <ScoreCardMini key={row.symbol} r={data[row.symbol]!} delta={row.delta ?? undefined} returnTo={returnTo} onOpen={rememberPosition} />)}
             {pending > 0 && Array.from({ length: Math.min(pending, 6) }, (_, i) => <SkeletonCard key={`sk${i}`} />)}
           </div>
         )}
@@ -362,7 +439,11 @@ export default function Home() {
           </details>
         )}
         {tab === "watchlist" && wl.ready && !meta?.demo && wl.list.length === 0 && (
-          <p className="muted">Your watchlist is empty. Search for a company above and press &ldquo;Add to watchlist&rdquo;.</p>
+          <EmptyState title="Start your research shortlist" icon="watchlist">
+            <p>Save companies you want to understand better. You can add them from search or from any ranking row.</p>
+            <button className="btn primary" onClick={() => document.getElementById("stock-search")?.focus()}><Icon name="search" size={17} /> Add a company</button>
+            <button className="btn" onClick={() => pickTab("ranking")}>Explore the ranking <Icon name="arrow" size={17} /></button>
+          </EmptyState>
         )}
         {(tab === "portfolio" || tab === "watchlist" || tab === "lists") && meta && !meta.demo && (
           <ListNews
@@ -372,6 +453,30 @@ export default function Home() {
           />
         )}
       </section>
+      <details className="research-guide">
+        <summary><Icon name="info" size={17} /> A score is the start of your research <span>Read the guide</span></summary>
+        <Only mode="beginner">
+          <p className="muted">
+            We score companies with enough financial history from 0 to 100. The score covers price, growth, profitability, and financial health.
+            The <b>trend</b> shows whether the stock price is rising or falling. A company can score well while its share price falls, so read both.
+          </p>
+          <p className="small muted">
+            <b>On the Radar</b> shows stocks in the S&amp;P 500 and Nasdaq 100 that score 80 or more. The weekly scan updates the list each weekend.
+            Open a company to see how we calculated its score. Select underlined terms to read their definitions.
+          </p>
+        </Only>
+        <Only mode="expert">
+          <p className="muted small">
+            The fundamentals score runs from 0 to 100: Value 25 · Growth 25 · Quality 30 · Health 20. Checks award partial credit, compare valuation
+            with the company&apos;s own history, and include TTM data in growth trends. Red flags cap scores at 59 or 39; F and CAPEX rules apply where relevant.
+            Price trend stays separate, using the 200-DMA, 12-1 RS, and industry-peer momentum. Weekly scans show changes since the previous snapshot.
+          </p>
+        </Only>
+        {meta?.demo && <p className="small">Demo mode: fictional sample companies with made-up numbers.</p>}
+        {meta && !meta.demo && !meta.fmp && !meta.sec && (
+          <p className="tiny faint">Using Yahoo data only, about 4 years of reports. Set <code>SEC_USER_AGENT</code> to add up to 10 years from SEC EDGAR for US companies.</p>
+        )}
+      </details>
       <Disclaimer />
     </div>
   );

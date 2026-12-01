@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyFilters, availableUniverses, DEFAULT_FILTERS, type Filters, filtersToParams, inUniverse, overview, parseFilters } from "@/lib/explore";
+import { applyFilters, availableUniverses, DEFAULT_FILTERS, type Filters, filtersToParams, inUniverse, overview, parseFilters, parseSort, resultPage, resultsReturnTo, sortRows, stockHref } from "@/lib/explore";
 import { rank, type RadarRow, type Snapshot } from "@/lib/snapshot";
 
 const row = (symbol: string, score: number, extra: Partial<RadarRow> = {}): RadarRow => ({
@@ -73,6 +73,44 @@ describe("filters in the URL", () => {
     expect(parseFilters(params)).toEqual(f);
     expect(filtersToParams(DEFAULT_FILTERS).toString()).toBe("");
     expect(parseFilters(new URLSearchParams("u=ftse&trend=Sideways&min=42&history=x"))).toEqual(DEFAULT_FILTERS);
+  });
+
+  describe("research result order and links", () => {
+    it("sorts changes in both directions, keeping unknown values last without mutating input", () => {
+      const rows = [row("NEW", 99, { delta: null }), row("UP", 70, { delta: 4 }), row("DOWN", 80, { delta: -3 }), row("UNKNOWN", 90)];
+      expect(sortRows(rows, "delta", "desc").map((r) => r.symbol)).toEqual(["UP", "DOWN", "NEW", "UNKNOWN"]);
+      expect(sortRows(rows, "delta", "asc").map((r) => r.symbol)).toEqual(["DOWN", "UP", "NEW", "UNKNOWN"]);
+      expect(rows.map((r) => r.symbol)).toEqual(["NEW", "UP", "DOWN", "UNKNOWN"]);
+    });
+
+    it("sorts pillars, breaks ties deterministically and keeps unscored companies last", () => {
+      const rows = [
+        row("B", 80, { pillars: { value: 10, growth: 0, quality: 0, health: 0 } }),
+        row("A", 80, { pillars: { value: 10, growth: 0, quality: 0, health: 0 } }),
+        row("C", 60, { pillars: { value: 20, growth: 0, quality: 0, health: 0 } }),
+        row("EXCLUDED", 0, { scorable: false }),
+      ];
+      expect(sortRows(rows, "value", "desc").map((r) => r.symbol)).toEqual(["C", "A", "B", "EXCLUDED"]);
+      expect(sortRows(rows, "score", "asc").map((r) => r.symbol)).toEqual(["C", "A", "B", "EXCLUDED"]);
+      const ties = [row("A", 59, { raw: 65, rs: 0.4 }), row("Z", 59, { raw: 80, rs: 0.1 }), row("B", 59, { raw: 65, rs: 0.5 })];
+      expect(sortRows(ties, "score", "desc")).toEqual(rank(ties));
+    });
+
+    it("retains a results URL through a stock link and rejects external return targets", () => {
+      const from = "/?tab=ranking&u=sp500&page=3&sort=quality&order=asc&q=software";
+      const url = new URL(stockHref("BRK-B", from), "https://example.test");
+      expect(url.pathname).toBe("/stock/BRK-B");
+      expect(resultsReturnTo(url.searchParams.get("from"))).toBe(from);
+      for (const bad of ["//example.com", "/\\example.com", "https://example.com", "javascript:alert(1)", "/stock/AAPL", "/#bad"]) {
+        expect(resultsReturnTo(bad)).toBe("/");
+      }
+      expect(resultPage(new URLSearchParams(from.slice(2)))).toBe(2);
+      expect(parseSort(new URLSearchParams("sort=quality"))).toBe("quality");
+      expect(parseSort(new URLSearchParams("sort=unknown"))).toBe("score");
+      for (const page of ["0", "-1", "1.2", "Infinity", "9007199254740992", "bad"]) {
+        expect(resultPage(new URLSearchParams({ page }))).toBe(0);
+      }
+    });
   });
 
   it("keeps unrelated query parameters", () => {

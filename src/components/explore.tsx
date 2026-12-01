@@ -1,7 +1,9 @@
 "use client";
 
+import { useId, useState } from "react";
 import { DEFAULT_FILTERS, type Filters, isDefault, MIN_SCORES, type Overview, TRENDS, type UniverseId, UNIVERSES } from "@/lib/explore";
 import { bandOf } from "@/lib/scoring/types";
+import { Icon } from "./icon";
 
 /** Choose which index the weekly lists cover. A stock in both indices appears once in the combined view. */
 export function UniverseSwitch({ value, options, onChange }: { value: UniverseId; options: typeof UNIVERSES; onChange: (u: UniverseId) => void }) {
@@ -48,32 +50,55 @@ export function SectorTiles({ overview: o, label, active, onPick }: { overview: 
 
 /** Ranking filters. Reset keeps the selected index, which has its own switch. */
 export function RankingFilters({ filters: f, onChange }: { filters: Filters; onChange: (f: Filters) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  const active = [f.trend, f.minScore, f.history !== "all"].filter(Boolean).length;
   const resettable = !isDefault({ ...f, universe: "all" });
   return (
     <div className="row filters">
-      <input
-        type="search"
-        placeholder="Filter by ticker, name or industry"
-        aria-label="Filter by ticker, name or industry"
-        value={f.q}
-        onChange={(e) => onChange({ ...f, q: e.target.value })}
-      />
-      <select aria-label="Trend" value={f.trend ?? ""} onChange={(e) => onChange({ ...f, trend: TRENDS.find((t) => t === e.target.value) })}>
-        <option value="">Any trend</option>
-        {TRENDS.map((t) => (
-          <option key={t} value={t}>{t}</option>
-        ))}
-      </select>
-      <select aria-label="Minimum score" value={f.minScore} onChange={(e) => onChange({ ...f, minScore: Number(e.target.value) })}>
-        {MIN_SCORES.map((m) => (
-          <option key={m} value={m}>{m ? `${m}+` : "Any score"}</option>
-        ))}
-      </select>
-      <select aria-label="Financial history" value={f.history} onChange={(e) => onChange({ ...f, history: e.target.value as Filters["history"] })}>
-        <option value="all">Any history</option>
-        <option value="full">5+ annual reports</option>
-        <option value="limited">Limited history (4 reports)</option>
-      </select>
+      <label className="filter-field filter-search">
+        <span>Find in these results</span>
+        <div className="filter-input">
+          <Icon name="search" size={17} />
+          <input
+            type="search"
+            placeholder="Ticker, company or industry"
+            aria-label="Filter by ticker, name or industry"
+            value={f.q}
+            onChange={(e) => onChange({ ...f, q: e.target.value })}
+          />
+        </div>
+      </label>
+      <button className="btn filters-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded((v) => !v)}>
+        {expanded ? "Hide filters" : "More filters"}{active ? ` (${active})` : ""}
+      </button>
+      <div className={`filter-options${expanded ? " expanded" : ""}`} id={id} role="group" aria-label="Additional filters">
+        <label className="filter-field">
+          <span>Price trend</span>
+          <select aria-label="Trend" value={f.trend ?? ""} onChange={(e) => onChange({ ...f, trend: TRENDS.find((t) => t === e.target.value) })}>
+            <option value="">Any trend</option>
+            {TRENDS.map((t) => (
+              <option key={t} value={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <label className="filter-field">
+          <span>Business score</span>
+          <select aria-label="Minimum score" value={f.minScore} onChange={(e) => onChange({ ...f, minScore: Number(e.target.value) })}>
+            {MIN_SCORES.map((m) => (
+              <option key={m} value={m}>{m ? `${m}+` : "Any score"}</option>
+            ))}
+          </select>
+        </label>
+        <label className="filter-field">
+          <span>Financial history</span>
+          <select aria-label="Financial history" value={f.history} onChange={(e) => onChange({ ...f, history: e.target.value as Filters["history"] })}>
+            <option value="all">Any history</option>
+            <option value="full">5+ annual reports</option>
+            <option value="limited">Limited history (4 reports)</option>
+          </select>
+        </label>
+      </div>
       {f.sector && (
         <span className="chip">
           {f.sector}
