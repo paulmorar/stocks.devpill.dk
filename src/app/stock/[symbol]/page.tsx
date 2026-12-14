@@ -9,20 +9,36 @@ import { tttRef, TTT_REFERENCE_DATE } from "@/data/ttt-reference";
 import { pushRecent } from "@/lib/search";
 import { newerTtm } from "@/lib/scoring/metrics";
 import { TREND_ICON } from "@/lib/trend";
-import { currencyUnit, fx, money, pct, signedPct } from "@/lib/util";
+import { currencyUnit, fmtDate, fmtPrice, fx, money, pct, signedPct } from "@/lib/util";
 import { FilingsPanel } from "@/components/filings";
 import { DataFreshness, QuoteTime } from "@/components/freshness";
 import { AddToLists, usePortfolio, useWatchlist } from "@/components/lists";
 import { Explain, Only, useMode } from "@/components/mode";
 import { StockNews } from "@/components/news";
 import { InteractiveChart } from "@/components/tv-chart";
-import { Chips, Disclaimer, LineChart, ScoreGauge, Term, TrendBadge, Updating } from "@/components/ui";
+import { Chips, Disclaimer, ErrorState, LineChart, Loading, ScoreGauge, StableLabel, Term, TrendBadge, Updating } from "@/components/ui";
 import { Icon } from "@/components/icon";
 import { resultsReturnTo } from "@/lib/explore";
 import { formatTimestamp } from "@/lib/freshness";
 
 export default function StockPage({ params }: { params: Promise<{ symbol: string }> }) {
-  return <Suspense fallback={<div className="skeleton" style={{ height: 420 }} />}><StockDetail params={params} /></Suspense>;
+  return <Suspense fallback={<StockSkeleton />}><StockDetail params={params} /></Suspense>;
+}
+
+/** The report's first screen at its usual size, so the page doesn't jump when the report arrives. */
+function StockSkeleton({ symbol }: { symbol?: string }) {
+  return (
+    <div className="stack stock-report">
+      <div className="skeleton" style={{ height: 20, width: 140 }} aria-hidden="true" />
+      <Loading className="sk-stock-heading" label={symbol ? `Loading ${symbol}…` : "Loading the report…"} />
+      <div className="skeleton" style={{ height: 51 }} aria-hidden="true" />
+      <div className="stock-overview" aria-hidden="true">
+        <div className="skeleton sk-overview" />
+        <div className="skeleton sk-overview" />
+      </div>
+      <div className="skeleton" style={{ height: 96 }} aria-hidden="true" />
+    </div>
+  );
 }
 
 function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
@@ -35,7 +51,8 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
   const pf = usePortfolio();
   const recent = useRecent();
   const { snap, error: snapError } = useSnapshot();
-  const { data: r, error: err, updating } = useCached<LongTermReport>(reportUrl(symbol), LONG_TERM);
+  const [attempt, setAttempt] = useState(0);
+  const { data: r, error: err, updating } = useCached<LongTermReport>(reportUrl(symbol), LONG_TERM, attempt);
   const [delta, setDelta] = useState<number>();
   const recorded = useRef<string | undefined>(undefined);
   const [showChecks, setShowChecks] = useState(false);
@@ -48,19 +65,20 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
       recent.update((l) => pushRecent(l, symbol));
     }
     setDelta(r.score.scorable ? scoreDelta(symbol, r.score.total) : undefined);
+    document.title = `${symbol} · ${r.profile.name} · Stock Scout`;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r, symbol]);
 
   if (err && !r) {
     return (
-      <div className="panel">
-        <h1>{symbol}</h1>
-        <p className="band-red">Couldn&apos;t load this one: {err}</p>
-        <Link href={returnTo} scroll={false}>← Back to results</Link>
+      <div className="stack stock-report">
+        <Link href={returnTo} scroll={false} className="back-results"><span aria-hidden="true">←</span> Back to results</Link>
+        <h1 translate="no">{symbol}</h1>
+        <ErrorState title={`Couldn't load ${symbol} right now.`} detail={err} onRetry={() => setAttempt((n) => n + 1)} />
       </div>
     );
   }
-  if (!r) return <div className="skeleton" style={{ height: 420 }} />;
+  if (!r) return <StockSkeleton symbol={symbol} />;
 
   const weekly = snap?.rows.find((x) => x.symbol === symbol);
   const lastWeek = weekly && typeof weekly.delta === "number" ? weekly.score - weekly.delta : undefined;
@@ -73,15 +91,15 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
 
   return (
     <div className="stack stock-report">
-      <Link href={returnTo} scroll={false} className="back-results">← Back to results</Link>
+      <Link href={returnTo} scroll={false} className="back-results"><span aria-hidden="true">←</span> Back to results</Link>
       <section className="stock-heading" id="overview">
         <div>
-          <div className="eyebrow">{r.profile.symbol} <span>Company research</span></div>
-          <h1>{r.profile.name}</h1>
+          <div className="eyebrow" translate="no">{r.profile.symbol} <span translate="yes">Company research</span></div>
+          <h1 translate="no">{r.profile.name}</h1>
           <p className="muted small">{[r.profile.sector, r.profile.industry].filter(Boolean).join(" · ")}</p>
           <div className="row stock-quote">
             <span className="num quote-price">
-              {fx(m.price, 2)} {quoted}
+              {fmtPrice(m.price)}&nbsp;{quoted}
             </span>
             {m.changePct !== undefined && (
               <span className={`num ${m.changePct >= 0 ? "band-green" : "band-red"}`}>{signedPct(m.changePct, 2)}</span>
@@ -95,21 +113,14 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
           </div>
         </div>
         <div className="row stock-actions">
-          {wl.ready && (
-            <button className={`btn ${wl.has(symbol) ? "" : "primary"}`} aria-pressed={wl.has(symbol)} disabled={wl.saving(symbol)} onClick={() => (wl.has(symbol) ? wl.remove(symbol) : wl.add(symbol))}>
-              <Icon name="watchlist" size={17} />
-              {wl.saving(symbol) ? "Saving…" : wl.has(symbol) ? "✓ Watching" : "+ Watchlist"}
-            </button>
-          )}
-          {pf.ready && (
-            <button
-              className="btn"
-              disabled={pf.saving(symbol)}
-              onClick={() => (pf.has(symbol) ? pf.remove(symbol) : pf.add(symbol))}
-            >
-              {pf.saving(symbol) ? "Saving…" : pf.has(symbol) ? "✓ In portfolio" : "+ Portfolio"}
-            </button>
-          )}
+          {/* Rendered before the lists load (disabled), at the width of their longest label, so nothing beside them moves. */}
+          <button className={`btn ${wl.has(symbol) ? "" : "primary"}`} aria-pressed={wl.has(symbol)} disabled={!wl.ready || wl.saving(symbol)} onClick={() => (wl.has(symbol) ? wl.remove(symbol) : wl.add(symbol))}>
+            <Icon name="watchlist" size={17} />
+            <StableLabel current={wl.saving(symbol) ? "Saving…" : wl.has(symbol) ? "✓ Watching" : "+ Watchlist"} all={["+ Watchlist", "✓ Watching", "Saving…"]} />
+          </button>
+          <button className="btn" aria-pressed={pf.has(symbol)} disabled={!pf.ready || pf.saving(symbol)} onClick={() => (pf.has(symbol) ? pf.remove(symbol) : pf.add(symbol))}>
+            <StableLabel current={pf.saving(symbol) ? "Saving…" : pf.has(symbol) ? "✓ In portfolio" : "+ Portfolio"} all={["+ Portfolio", "✓ In portfolio", "Saving…"]} />
+          </button>
           <AddToLists symbol={symbol} />
           <Link className="btn" href={`/day?symbol=${encodeURIComponent(symbol)}`}>Day-trading view <Icon name="arrow" size={16} /></Link>
         </div>
@@ -145,7 +156,7 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
                 <div>Data retrieved {r.fetchedAt ? formatTimestamp(r.fetchedAt) : "at an unknown time"}.</div>
                 {weekly?.scorable && s.scorable && (
                   <div>
-                    Weekly ranking: <b>{weekly.score}/100</b> on {snap?.date}.
+                    Weekly ranking: <b>{weekly.score}/100</b> on {fmtDate(snap?.date)}.
                     {weekly.score !== s.total && <> This page scores <b>{s.total}/100</b>; newer data or scoring changes can explain the difference.</>}
                   </div>
                 )}
@@ -172,9 +183,9 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
                 data={r.trend.chart}
                 height={200}
                 series={[
-                  { key: "close", color: "#e8edf5", label: "Price", width: 2 },
-                  { key: "ma50", color: "#8ba5ff", label: "50-day avg" },
-                  { key: "ma200", color: "#f4b740", label: "200-day avg", width: 2 },
+                  { key: "close", color: "var(--text)", label: "Price", width: 2 },
+                  { key: "ma50", color: "var(--accent)", label: "50-day avg" },
+                  { key: "ma200", color: "var(--amber)", label: "200-day avg", width: 2 },
                 ]}
               />
               <Explain e={r.trend.explain} />
@@ -217,7 +228,7 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
         <details className="panel small">
           <summary>Compare with The Traveling Trader's model</summary>
           <div className="row between">
-            <h3 style={{ marginBottom: 0 }}>{mode === "expert" ? "vs The Traveling Trader" : "What another trader's model says"}</h3>
+            <h2 className="panel-title">{mode === "expert" ? "vs The Traveling Trader" : "What another trader's model says"}</h2>
             <span className="tiny faint">TTT published {new Date(`${TTT_REFERENCE_DATE}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · {ref.list === "radar" ? "On the Radar" : "Portfolio holdings"}</span>
           </div>
           <div className="scroll-x">
@@ -233,7 +244,7 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
                   <td>{TREND_ICON[ref.trend]} {ref.trend}</td>
                 </tr>
                 <tr>
-                  <td>Stock Scout</td>
+                  <td translate="no">Stock Scout</td>
                   <td className={`num band-${s.band}`}><b>{s.total}</b></td>
                   {s.pillars.map((p) => <td key={p.id} className="num">{Math.round(p.points)}/{p.maxPoints}</td>)}
                   <td>{r.trend ? `${TREND_ICON[r.trend.state]} ${r.trend.state}` : "—"}</td>
@@ -243,8 +254,8 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
           </div>
           <p className="tiny muted" style={{ marginTop: 6, marginBottom: 0 }}>
             {mode === "expert"
-              ? "Same four pillars, independently set thresholds (TTT doesn't publish theirs). Gaps of a few points per pillar are expected; `npm run calibrate` measures them across all 42 published names."
-              : "Both use the same four questions, but each decides its own pass marks, so a few points of difference is normal. If they disagree a lot, look at which pillar differs and read why."}
+              ? <>Same 4 pillars, independently set thresholds (TTT doesn&apos;t publish theirs). Gaps of a few points per pillar are expected; <code translate="no">npm run calibrate</code> measures them across all 42 published names.</>
+              : "Both use the same 4 questions, but each decides its own pass marks, so a few points of difference is normal. If they disagree a lot, look at which pillar differs and read why."}
           </p>
         </details>
       )}
@@ -254,14 +265,14 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
           <div className="row between" style={{ marginBottom: 12 }}>
             <h2 style={{ marginBottom: 0 }}>Score breakdown</h2>
             <button className="btn" aria-expanded={showChecks} onClick={() => setShowChecks((v) => !v)}>
-              {showChecks ? "Collapse all checks" : "Show all checks"}
+              <StableLabel current={showChecks ? "Collapse all checks" : "Show all checks"} all={["Show all checks", "Collapse all checks"]} />
             </button>
           </div>
         <section className="grid pillar-grid">
           {s.pillars.map((p) => (
             <div className="panel pillar-panel" key={p.id}>
               <div className="row between">
-                <h2 style={{ marginBottom: 0 }}>{p.label}</h2>
+                <h3 className="panel-title">{p.label}</h3>
                 <span className="num pillar-total">
                   {fx(p.points, 1)} / {p.maxPoints}
                 </span>
@@ -271,7 +282,7 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
                 <i className="pillar-fill" style={{ width: `${(p.points / p.maxPoints) * 100}%` }} />
               </div>
               <details key={`${p.id}-${showChecks}`} open={showChecks}>
-                <summary>View {p.checks.length} checks</summary>
+                <summary>View {p.checks.length} {p.checks.length === 1 ? "check" : "checks"}</summary>
                 {p.checks.map((c) => (
                 <div key={c.id} className={`check ${c.score === undefined ? "skipped" : ""}`}>
                   <div className="head">
@@ -312,13 +323,14 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
         </details>
       </section>
 
-      <section className="grid two" id="sources">
+      <section className="grid two" id="sources" aria-labelledby="sources-title">
+        <h2 className="sr-only" id="sources-title">Filings and data</h2>
         <FilingsPanel symbol={r.profile.symbol} />
         <DataFreshness r={r} snap={snap} snapError={snapError} />
       </section>
 
       <section className="panel small">
-        <h3>What this score is not</h3>
+        <h2>What this score is not</h2>
         <ul className="muted" style={{ margin: 0, paddingLeft: 18 }}>
           <li>This is not a buy or sell signal. {mode === "expert" ? "Use it as a starting point for your own research." : "Use it to decide what to research, not what to trade."}</li>
           <li>A strong score does not mean low risk. {mode === "expert" ? "META fell about 75% from its 2021 peak to its 2022 low despite strong fundamentals." : "Even companies with strong finances can lose much of their share value. Facebook's owner lost about three-quarters of its value in 2022."}</li>
@@ -348,7 +360,7 @@ function FinancialTable({ r }: { r: LongTermReport }) {
     { label: "Depreciation", get: (x) => money(x.da, cur) },
     { label: "Debt", get: (x) => money(x.totalDebt, cur) },
     { label: "Equity", get: (x) => money(x.equity, cur) },
-    { label: "Diluted shares", get: (x) => (x.dilutedShares ? `${(x.dilutedShares / 1e6).toFixed(0)}M` : "—") },
+    { label: "Diluted shares", get: (x) => (x.dilutedShares ? `${Math.round(x.dilutedShares / 1e6).toLocaleString("en-US")}M` : "—") },
     { label: "Source", get: (x) => x.sources.join("+") },
   ];
   return (

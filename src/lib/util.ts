@@ -79,16 +79,35 @@ export const signedPct = (v: number | undefined, digits = 0) =>
 export const fx = (v: number | undefined, digits = 1, suffix = "") =>
   isNum(v) ? `${v.toFixed(digits)}${suffix}` : "—";
 
+/** A share price with digit grouping, such as 10,900.16. Input fields keep the raw number. */
+export const fmtPrice = (v: number | undefined, digits = 2) =>
+  isNum(v) ? v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "—";
+
+/** An amount such as $10,900.16, or $1.2B from a million up. A currency code Intl doesn't know is shown as the code. */
 export function money(v: number | undefined, currency = "USD") {
   if (!isNum(v)) return "—";
   const a = Math.abs(v);
-  const sign = v < 0 ? "−" : "";
-  const sym = currency === "USD" ? "$" : currency === "EUR" ? "€" : currency === "DKK" ? "kr " : `${currency} `;
-  if (a >= 1e12) return `${sign}${sym}${(a / 1e12).toFixed(2)}T`;
-  if (a >= 1e9) return `${sign}${sym}${(a / 1e9).toFixed(1)}B`;
-  if (a >= 1e6) return `${sign}${sym}${(a / 1e6).toFixed(0)}M`;
-  return `${sign}${sym}${a.toFixed(2)}`;
+  const digits = a >= 1e12 ? 2 : a >= 1e9 ? 1 : a >= 1e6 ? 0 : 2;
+  const opts: Intl.NumberFormatOptions = { minimumFractionDigits: digits, maximumFractionDigits: digits, notation: a >= 1e6 ? "compact" : "standard" };
+  let s: string;
+  try {
+    s = a.toLocaleString("en-US", { ...opts, style: "currency", currency });
+  } catch {
+    s = `${currency}\u00a0${a.toLocaleString("en-US", opts)}`;
+  }
+  return `${v < 0 ? "−" : ""}${s}`;
 }
+
+/**
+ * A calendar day such as Dec 13, 2026. A plain YYYY-MM-DD date is the same day in every time zone, so it is
+ * formatted in UTC; reading it in local time would show the day before west of Greenwich.
+ */
+export const fmtDate = (iso: string | undefined) => {
+  const d = iso ? new Date(iso) : undefined;
+  return d && !Number.isNaN(d.getTime())
+    ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
+    : (iso ?? "—");
+};
 
 /** Yahoo quotes London in pence (GBp), Johannesburg in cents (ZAc) and Tel Aviv in agorot (ILA). */
 const MINOR_UNITS: Record<string, string> = { GBp: "GBP", GBX: "GBP", ZAc: "ZAR", ILA: "ILS" };

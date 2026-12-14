@@ -23,7 +23,8 @@ row without opening the company. Company names are links, so keyboard navigation
 opening a stock in a new tab work too.
 
 The URL keeps the selected tab, filters, results page, sort, card/table view and Discover
-screen. Browser Back/Forward follows deliberate view changes; typing a filter does not
+screen. On **Day trading** it keeps the list, the long-setup filter and the open stock.
+Browser Back/Forward follows deliberate view changes; typing a filter does not
 create an entry for every keystroke. Stock links carry a **Back to results** destination.
 Within the same browser tab, returning also restores the saved scroll position.
 
@@ -45,6 +46,23 @@ npm run dev                  # http://localhost:3000
 ```
 
 Offline / UI work: `DEMO_MODE=1 npm run dev` serves six fictional companies, each shaped to exercise a different part of the method (clean high scorer, bank, CAPEX hyperscaler, red-flag retailer, recovering chipmaker, cheap-but-slow pharma).
+
+### UI work
+
+- **Test data (development only).** In `npm run dev` with demo mode, the **Test data** switch at the bottom of the
+  page (or `?data=worst`, `one`, `empty` or `huge`) swaps the demo companies for worst-case data (very long names,
+  one-letter tickers, missing fields, extreme numbers), a single company, no companies, or 515 rows. The choice is
+  remembered in the `scout-data` cookie. Production builds don't include the switch.
+- **Page titles.** Every view has its own title. `/` and `/day` render one React `<title>` from what they show
+  (tab, list, open stock); the root layout keeps an empty title with the `%s · Stock Scout` template, so Next adds no
+  second one. Other routes set `metadata.title`.
+- **No layout shift.** Loading placeholders have the size of what replaces them: measured `.sk-*` heights and
+  placeholder rows in `globals.css`, `StableLabel` for buttons whose label changes, and `Updating`, which always keeps
+  its space. Check a change with a slow network and the cache disabled before you ship it.
+- **Accessibility and formatting.** Keep a real link in any clickable row and use `rowLink` for the row itself, so
+  Cmd/Ctrl-click and middle-click open a tab. Mark tickers, company names and the brand `translate="no"`. Show
+  failures with `ErrorState` and a retry. Format numbers and dates with `fmtPrice`, `money` and `fmtDate`
+  (`src/lib/util.ts`), not `toFixed` or raw ISO strings.
 
 ```bash
 npm test          # scoring, currencies, trend, splits, merging, snapshots, ranking filters, SEC filings, data freshness, browser cache, search, saved lists, news, chart symbols, day-trading signals, auth

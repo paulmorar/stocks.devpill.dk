@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, type ReactNode } from "react";
+import { useId, useRef, type MouseEvent, type ReactNode } from "react";
 import { GLOSSARY } from "@/lib/glossary";
 import type { LongTermReport } from "@/lib/analyze";
+import { formatTimestamp } from "@/lib/freshness";
 import { hasLimitedHistory, type Band, type PillarResult } from "@/lib/scoring/types";
 import { TREND_ICON, type TrendResult } from "@/lib/trend";
-import { signedPct } from "@/lib/util";
+import { fmtDate, fmtPrice, signedPct } from "@/lib/util";
 import { useMode } from "./mode";
 import { stockHref } from "@/lib/explore";
 import { Icon, type IconName } from "./icon";
@@ -90,8 +91,8 @@ export function TrendBadge({ t, compact = false }: { t?: TrendResult; compact?: 
 export function HistoryBadge({ years }: { years?: number }) {
   if (!hasLimitedHistory(years)) return null;
   return (
-    <span className="chip" title="We have only four annual reports. This provisional score is an early estimate. We skip checks that need more history.">
-      Limited history: {years} years
+    <span className="chip" title={`Only ${years} annual reports are available, so this provisional score is an early estimate. It skips checks that need more history.`}>
+      Limited history: {years}&nbsp;years
     </span>
   );
 }
@@ -116,7 +117,7 @@ export function ScoreCardMini({ r, delta, returnTo, onOpen }: { r: LongTermRepor
   return (
     <Link href={stockHref(r.profile.symbol, returnTo)} className="card" onNavigate={onOpen}>
       <div className="top">
-        <div>
+        <div translate="no">
           <div style={{ fontWeight: 700 }}>{r.profile.symbol}</div>
           <div className="name">{r.profile.name}</div>
         </div>
@@ -143,7 +144,35 @@ export function ScoreCardMini({ r, delta, returnTo, onOpen }: { r: LongTermRepor
 }
 
 export function SkeletonCard() {
-  return <div className="skeleton" style={{ height: 178 }} />;
+  return <div className="skeleton sk-card" aria-hidden="true" />;
+}
+
+/** Placeholder while content loads. Screen readers hear the label instead of silence. */
+export function Loading({ height, className, label = "Loading…" }: { height?: number; className?: string; label?: string }) {
+  return (
+    <div className={className ? `skeleton ${className}` : "skeleton"} style={height ? { height } : undefined} role="status">
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}
+
+/** A failed load in plain words, with a way to try again. */
+export function ErrorState({ title, detail, onRetry, children }: { title: string; detail?: string; onRetry?: () => void; children?: ReactNode }) {
+  return (
+    <div className="error-state" role="alert">
+      <Icon name="info" size={20} />
+      <div>
+        <p className="error-title">{title}</p>
+        {detail && <p className="small muted">{detail}</p>}
+        {(onRetry || children) && (
+          <div className="row">
+            {onRetry && <button className="btn" onClick={onRetry}>Try again</button>}
+            {children}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function EmptyState({ title, icon = "search", children }: { title: string; icon?: IconName; children: ReactNode }) {
@@ -156,9 +185,40 @@ export function EmptyState({ title, icon = "search", children }: { title: string
   );
 }
 
-/** Marks cached data on screen while a newer copy loads in the background. */
+/**
+ * Marks cached data on screen while a newer copy loads in the background. Its space is always reserved, so the
+ * page doesn't move when a refresh starts or ends; screen readers hear it only while it shows.
+ */
 export function Updating({ on, children = "Updating…" }: { on: boolean; children?: ReactNode }) {
-  return on ? <span className="updating tiny faint" role="status">{children}</span> : null;
+  return (
+    <span className="updating tiny faint" role="status" data-on={on || undefined}>
+      {on ? children : <span aria-hidden="true">{children}</span>}
+    </span>
+  );
+}
+
+/** Keeps a button as wide as its longest label, so it doesn't resize when the label changes. */
+export function StableLabel({ current, all }: { current: string; all: string[] }) {
+  return (
+    <span className="stable-label">
+      {all.map((l) => (
+        <span key={l} className={l === current ? undefined : "stable-hidden"} aria-hidden={l === current ? undefined : true}>{l}</span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Props that make a whole table row open its link, as a mouse shortcut beside the row's real link. Clicks on the
+ * row's own links and buttons are left to them; Cmd, Ctrl or Shift-click and a middle click open a new tab.
+ */
+export function rowLink(href: string, open: (href: string) => void) {
+  const onClick = (e: MouseEvent) => {
+    if (e.target instanceof Element && e.target.closest("a, button")) return;
+    if (e.button === 1 || e.metaKey || e.ctrlKey || e.shiftKey) window.open(href, "_blank", "noopener");
+    else if (e.button === 0) open(href);
+  };
+  return { onClick, onAuxClick: onClick };
 }
 
 /** Small SVG line chart. Series share one y-axis. */
@@ -181,8 +241,10 @@ export function LineChart({
   const x = (i: number) => pad.l + (i / (data.length - 1)) * (W - pad.l - pad.r);
   const y = (v: number) => pad.t + (1 - (v - min) / span) * (H - pad.t - pad.b);
   const ticks = [min, min + span / 2, max];
-  const first = String(data[0]?.[xKey] ?? "");
-  const lastLabel = String(data.at(-1)?.[xKey] ?? "");
+  // Daily charts are keyed by calendar day, intraday ones by timestamp, which reads best in the viewer's own time zone.
+  const axis = (v: unknown) => (typeof v !== "string" ? "" : v.includes("T") ? formatTimestamp(v) : fmtDate(v));
+  const first = axis(data[0]?.[xKey]);
+  const lastLabel = axis(data.at(-1)?.[xKey]);
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Price chart">
@@ -190,7 +252,7 @@ export function LineChart({
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" />
             <text x={W - pad.r + 6} y={y(t) + 4} fontSize="11" fill="var(--faint)" className="num">
-              {t >= 100 ? t.toFixed(0) : t.toFixed(2)}
+              {fmtPrice(t, t >= 100 ? 0 : 2)}
             </text>
           </g>
         ))}
@@ -203,8 +265,8 @@ export function LineChart({
           });
           return <path key={s.key} d={d} fill="none" stroke={s.color} strokeWidth={s.width ?? 1.6} strokeDasharray={s.dash} />;
         })}
-        <text x={pad.l} y={H - 4} fontSize="11" fill="var(--faint)">{first.slice(0, 16).replace("T", " ")}</text>
-        <text x={W - pad.r} y={H - 4} fontSize="11" fill="var(--faint)" textAnchor="end">{lastLabel.slice(0, 16).replace("T", " ")}</text>
+        <text x={pad.l} y={H - 4} fontSize="11" fill="var(--faint)">{first}</text>
+        <text x={W - pad.r} y={H - 4} fontSize="11" fill="var(--faint)" textAnchor="end">{lastLabel}</text>
       </svg>
       <div className="row tiny muted" style={{ gap: 14 }}>
         {series.map((s) => (

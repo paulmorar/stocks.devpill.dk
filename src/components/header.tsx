@@ -28,6 +28,7 @@ function SearchBox() {
   const [open, setOpen] = useState(false);
   const [hl, setHl] = useState(0);
   const [shortcut, setShortcut] = useState("");
+  const [said, setSaid] = useState("");
 
   const query = q.trim();
   const current = result?.q === query ? result : undefined;
@@ -37,7 +38,7 @@ function SearchBox() {
     : recent.list.map((symbol) => ({ symbol }));
 
   useEffect(() => {
-    setShortcut(/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K");
+    setShortcut(/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl\u00a0K");
     const onKey = (e: KeyboardEvent) => {
       if (!isSearchShortcut(e)) return;
       e.preventDefault();
@@ -63,20 +64,24 @@ function SearchBox() {
     return () => clearTimeout(t);
   }, [query]);
 
-  const go = (sym: string) => {
-    const s = sym.trim().toUpperCase();
-    if (!s) return;
+  const close = () => {
     setQ("");
     setOpen(false);
     returnTo.current = null;
     input.current?.blur();
+  };
+
+  const go = (sym: string) => {
+    const s = sym.trim().toUpperCase();
+    if (!s) return;
+    close();
     router.push(`/stock/${encodeURIComponent(s)}`);
   };
 
   const message =
     status === "loading" ? "Searching…"
     : status === "error" ? `Search isn't available right now. Press Enter to open ${query.toUpperCase()} as a ticker.`
-    : status === "done" && !items.length ? `No matches for "${query}". Press Enter to open ${query.toUpperCase()} as a ticker.`
+    : status === "done" && !items.length ? `No matches for “${query}”. Press Enter to open ${query.toUpperCase()} as a ticker.`
     : "";
 
   return (
@@ -100,24 +105,26 @@ function SearchBox() {
       <input
         id="stock-search"
         ref={input}
-        placeholder="Search ticker or company"
+        placeholder="Search ticker or company…"
         value={q}
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="go"
         onChange={(e) => {
           setQ(e.target.value);
+          setSaid("");
           setOpen(true);
-        }}
-        onFocus={(e) => {
-          if (!box.current?.contains(e.relatedTarget as Node | null)) setOpen(true);
         }}
         onClick={() => setOpen(true)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
             setOpen(true);
-            setHl((h) => moveHighlight(h, e.key === "ArrowDown" ? 1 : -1, items.length));
+            const next = moveHighlight(hl, e.key === "ArrowDown" ? 1 : -1, items.length);
+            setHl(next);
+            // Focus stays in the field, so say which result is highlighted.
+            const it = items[next];
+            setSaid(it ? `${it.symbol}${it.name ? `, ${it.name}` : ""}. Enter opens it.` : "");
           } else if (e.key === "Enter") {
             e.preventDefault();
             go((open && items[hl]?.symbol) || query);
@@ -129,7 +136,7 @@ function SearchBox() {
       <span className="search-icon"><Icon name="search" size={18} /></span>
       {shortcut && !q && <kbd className="kbd" aria-hidden>{shortcut}</kbd>}
       <span id="search-status" className="sr-only" aria-live="polite">
-        {status === "done" ? `${items.length} result${items.length === 1 ? "" : "s"}` : message}
+        {said || (status === "done" ? `${items.length} result${items.length === 1 ? "" : "s"}` : message)}
       </span>
       {open && (query || items.length > 0) && (
         // Mouse-down would move focus out of the input and close the list before the click lands.
@@ -137,7 +144,7 @@ function SearchBox() {
           {!query && (
             <div className="results-head tiny muted">
               <span>Recently viewed</span>
-              <button className="linkish" onClick={() => recent.replace([])}>Clear</button>
+              <button className="linkish" aria-label="Clear recently viewed" onClick={() => recent.replace([])}>Clear</button>
             </div>
           )}
           {items.map((it, i) => {
@@ -147,11 +154,13 @@ function SearchBox() {
             const savingP = pf.saving(it.symbol);
             return (
               <div key={it.symbol} className={`result${i === hl ? " hl" : ""}`} onMouseEnter={() => setHl(i)}>
-                <button className="open" onClick={() => go(it.symbol)}>
+                {/* A real link, so Cmd/Ctrl-click and middle-click open the stock in a new tab and leave the list open. */}
+                <Link className="open" href={`/stock/${encodeURIComponent(it.symbol)}`} translate="no"
+                  onClick={(e) => !(e.metaKey || e.ctrlKey || e.shiftKey) && close()}>
                   <b>{it.symbol}</b>
-                  {it.name && <span className="muted small name">{it.name}</span>}
+                  {it.name && <span className="muted small name" title={it.name}>{it.name}</span>}
                   {it.note && <span className="faint tiny">{it.note}</span>}
-                </button>
+                </Link>
                 <button
                   className={`act${watching ? " on" : ""}`}
                   aria-pressed={watching}
@@ -184,8 +193,12 @@ function ResearchNavigation() {
   const path = usePathname();
   const params = useSearchParams();
   const from = path.startsWith("/stock") ? new URLSearchParams(resultsReturnTo(params.get("from")).split("?")[1]) : params;
-  const active = RESEARCH_TABS.find((t) => t.id === from.get("tab"))?.id ?? "radar";
-  const researching = path === "/" || path.startsWith("/stock");
+  const tab = RESEARCH_TABS.find((t) => t.id === from.get("tab"))?.id ?? "radar";
+  return <ResearchLinks active={path === "/" || path.startsWith("/stock") ? tab : undefined} />;
+}
+
+/** The research links; also the loading fallback (no active link yet), so the sidebar has its final height at once. */
+function ResearchLinks({ active }: { active?: string }) {
   return (
     <nav aria-label="Research navigation">
       {[
@@ -195,8 +208,8 @@ function ResearchNavigation() {
         <div className="nav-group" key={group.label}>
           <div className="nav-label">{group.label}</div>
           {group.tabs.map((t) => (
-            <Link key={t.id} href={`/?tab=${t.id}`} className={researching && active === t.id ? "active" : ""}
-              aria-current={researching && active === t.id ? "page" : undefined}>
+            <Link key={t.id} href={`/?tab=${t.id}`} className={active === t.id ? "active" : ""}
+              aria-current={active === t.id ? "page" : undefined}>
               <Icon name={t.id} /><span>{t.label}</span>
             </Link>
           ))}
@@ -207,7 +220,29 @@ function ResearchNavigation() {
 }
 
 function Brand() {
-  return <><span className="brand-mark"><Icon name="day" size={22} /></span><span>Stock Scout<span className="brand-sub">Research workspace</span></span></>;
+  return <><span className="brand-mark"><Icon name="day" size={22} /></span><span><span translate="no">Stock Scout</span><span className="brand-sub">Research workspace</span></span></>;
+}
+
+const NAV = [
+  { href: "/", label: "Research", icon: "ranking" },
+  { href: "/day", label: "Day trading", icon: "day" },
+  { href: "/learn", label: "Learn", icon: "learn" },
+] as const;
+
+/** Phone navigation, fixed at the bottom. Rendered after the page content, so Tab reaches the content first. */
+export function MobileNav() {
+  const path = usePathname();
+  if (path === "/login") return null;
+  return (
+    <nav className="mobile-nav" aria-label="Main navigation">
+      {NAV.map((n) => {
+        const active = n.href === "/" ? path === "/" || path.startsWith("/stock") : path.startsWith(n.href);
+        return <Link key={n.href} href={n.href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
+          <Icon name={n.icon} size={19} /><span>{n.label}</span>
+        </Link>;
+      })}
+    </nav>
+  );
 }
 
 export function Header({ authOn = false }: { authOn?: boolean }) {
@@ -223,20 +258,15 @@ export function Header({ authOn = false }: { authOn?: boolean }) {
       </header>
     );
   }
-  const nav = [
-    { href: "/", label: "Research", icon: "ranking" },
-    { href: "/day", label: "Day trading", icon: "day" },
-    { href: "/learn", label: "Learn", icon: "learn" },
-  ] as const;
   return (
     <>
     <a className="skip-link" href="#main-content">Skip to content</a>
-    <aside className="workspace-sidebar">
+    <aside className="workspace-sidebar" aria-label="Workspace">
       <Link href="/" className="brand"><Brand /></Link>
-      <Suspense fallback={<div className="nav-label">Research</div>}><ResearchNavigation /></Suspense>
+      <Suspense fallback={<ResearchLinks />}><ResearchNavigation /></Suspense>
       <nav className="nav-group" aria-label="Tools">
         <div className="nav-label">Tools &amp; learning</div>
-        {nav.slice(1).map((n) => (
+        {NAV.slice(1).map((n) => (
           <Link key={n.href} href={n.href} className={path.startsWith(n.href) ? "active" : ""}
             aria-current={path.startsWith(n.href) ? "page" : undefined}>
             <Icon name={n.icon} /><span>{n.label}</span>
@@ -272,14 +302,6 @@ export function Header({ authOn = false }: { authOn?: boolean }) {
         </div>
       </div>
     </header>
-    <nav className="mobile-nav" aria-label="Main navigation">
-      {nav.map((n) => {
-        const active = n.href === "/" ? path === "/" || path.startsWith("/stock") : path.startsWith(n.href);
-        return <Link key={n.href} href={n.href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
-          <Icon name={n.icon} size={19} /><span>{n.label}</span>
-        </Link>;
-      })}
-    </nav>
     </>
   );
 }

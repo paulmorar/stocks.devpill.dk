@@ -1,10 +1,12 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { authMode, githubConfigured, parseUsers, safeNext } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Sign in" };
 
 const MESSAGES: Record<string, string> = {
-  invalid: "That username and password don't match.",
+  invalid: "That username and password don't match. Check both and try again.",
   locked: "Too many attempts. Wait 15 minutes and try again.",
   notallowed: "That GitHub account isn't on the list for this app. Ask Paul to add your email.",
   github: "GitHub sign-in didn't complete. Try again.",
@@ -15,7 +17,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   if (authMode() === "off") redirect("/");
   const next = safeNext(sp.next);
-  const error = sp.error ? MESSAGES[sp.error] ?? "Couldn't sign you in." : undefined;
+  const error = sp.error ? MESSAGES[sp.error] ?? "Couldn't sign you in. Try again." : undefined;
   const github = githubConfigured();
   const passwords = parseUsers().size > 0;
 
@@ -25,7 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div style={{ fontSize: 34, textAlign: "center" }} aria-hidden>
           🚀
         </div>
-        <h1 style={{ textAlign: "center" }}>Stock Scout</h1>
+        <h1 style={{ textAlign: "center" }} translate="no">Stock Scout</h1>
         <p className="muted small" style={{ textAlign: "center" }}>
           Private app. Sign in to continue.
         </p>

@@ -1,10 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { LONG_TERM, useCached } from "@/lib/client";
 import type { FilingLinks, FilingPair, FilingsResult } from "@/lib/data/sec-map";
+import { fmtDate } from "@/lib/util";
 import { Updating } from "./ui";
 
-const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const ext = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 function Report({ label, pair, list, note }: { label: string; pair: FilingPair; list: string; note?: string }) {
@@ -14,8 +15,8 @@ function Report({ label, pair, list, note }: { label: string; pair: FilingPair; 
       <dd>
         {pair.latest ? (
           <>
-            <a href={pair.latest.url} {...ext}>Form {pair.latest.form}, filed {day(pair.latest.filed)}</a>
-            {pair.latest.period && <span className="muted"> · period ending {day(pair.latest.period)}</span>}
+            <a href={pair.latest.url} {...ext}>Form {pair.latest.form}, filed {fmtDate(pair.latest.filed)}</a>
+            {pair.latest.period && <span className="muted"> · period ending {fmtDate(pair.latest.period)}</span>}
           </>
         ) : (
           <span className="muted">{note ?? "None in EDGAR's recent filings."}</span>
@@ -23,7 +24,7 @@ function Report({ label, pair, list, note }: { label: string; pair: FilingPair; 
         {pair.amendment && (
           <div>
             <span className="chip">Amendment</span>{" "}
-            <a href={pair.amendment.url} {...ext}>Form {pair.amendment.form}, filed {day(pair.amendment.filed)}</a>
+            <a href={pair.amendment.url} {...ext}>Form {pair.amendment.form}, filed {fmtDate(pair.amendment.filed)}</a>
             <span className="muted"> · read it together with the original report.</span>
           </div>
         )}
@@ -52,7 +53,7 @@ export function FilingsView({ result: r }: { result: FilingsResult }) {
     const why =
       r.status === "not-configured" ? "Latest report dates appear here once SEC_USER_AGENT is set." :
       r.status === "unavailable" ? `SEC EDGAR is unavailable right now. ${r.reason}` :
-      `We couldn't find an SEC company number for ${r.symbol}, so these links search EDGAR by ticker.`;
+      `No SEC company number matches ${r.symbol}, so these links search EDGAR by ticker.`;
     return (
       <>
         <p className="muted">{why}</p>
@@ -84,14 +85,19 @@ export function FilingsView({ result: r }: { result: FilingsResult }) {
 
 /** Official reports next to the score. Loaded separately, so an SEC problem never blocks the page. */
 export function FilingsPanel({ symbol }: { symbol: string }) {
-  const { data: result, error, updating } = useCached<FilingsResult>(`/api/filings/${encodeURIComponent(symbol)}`, LONG_TERM);
+  const [attempt, setAttempt] = useState(0);
+  const { data: result, error, updating } = useCached<FilingsResult>(`/api/filings/${encodeURIComponent(symbol)}`, LONG_TERM, attempt);
   return (
     <section className="panel small">
       <h3>Company reports (SEC) <Updating on={updating} /></h3>
       <p className="tiny muted">
         Official filings from SEC EDGAR. The score takes recent years from Yahoo Finance and can take older years from these filings, so recent figures can differ.
       </p>
-      {result ? <FilingsView result={result} /> : error ? <p className="band-red" style={{ margin: 0 }}>Couldn&apos;t load filing links: {error}</p> : <div className="skeleton" style={{ height: 64 }} />}
+      {result ? <FilingsView result={result} /> : error ? (
+        <p className="band-red" style={{ margin: 0 }}>
+          Couldn&apos;t load filing links: {error} <button className="linkish" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+        </p>
+      ) : <div className="skeleton" style={{ height: 64 }} />}
     </section>
   );
 }

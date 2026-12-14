@@ -5,7 +5,7 @@ import { COMPANY_CACHE_HOURS, formatAge, formatDuration, formatTimestamp, freshn
 import { rank, type Snapshot } from "@/lib/snapshot";
 import { newerTtm } from "@/lib/scoring/metrics";
 import type { MarketSnapshot, Source } from "@/lib/types";
-import { fx } from "@/lib/util";
+import { fmtDate, fmtPrice } from "@/lib/util";
 
 const SOURCE_NAME: Record<Source, string> = { yahoo: "Yahoo Finance", fmp: "Financial Modeling Prep", sec: "SEC EDGAR", demo: "demo data" };
 
@@ -24,7 +24,7 @@ export function QuoteTime({ market, now = Date.now() }: { market: MarketSnapshot
 function priceLine(r: LongTermReport, now: number) {
   const m = r.market;
   if (m.price === undefined) return "The data provider returned no price.";
-  const price = `${fx(m.price, 2)} ${r.profile.tradingCurrency ?? r.profile.currency}`;
+  const price = `${fmtPrice(m.price)}\u00a0${r.profile.tradingCurrency ?? r.profile.currency}`;
   const f = freshness(m.quoteTime, QUOTE_STALE_DAYS, now);
   if (f.state === "unavailable") return `${price}. The data provider did not say when this price was set.`;
   const when = `${price} as of ${formatTimestamp(m.quoteTime as string)} (${formatAge(f.ageMs)}).`;
@@ -38,7 +38,7 @@ function reportsLine(r: LongTermReport) {
   const years = r.annual.map((x) => x.fy);
   const n = r.annual.length;
   const t = newerTtm(r.annual.at(-1), r.ttm);
-  const ttm = t ? `, plus the trailing 12 months to ${new Date(`${t.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}` : "";
+  const ttm = t ? `, plus the trailing 12 months to ${fmtDate(t.date)}` : "";
   return `${n} annual report${n === 1 ? "" : "s"}, FY${Math.min(...years)} to FY${Math.max(...years)}${ttm}.`;
 }
 
@@ -47,10 +47,10 @@ function weeklyLine(symbol: string, liveScore: number | undefined, snap: Snapsho
   if (!snap) return "Loading the weekly ranking…";
   if (!snap.rows.length) return "There is no weekly ranking yet.";
   const row = snap.rows.find((x) => x.symbol === symbol);
-  const date = new Date(`${snap.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const date = fmtDate(snap.date);
   const f = freshness(snap.generatedAt, SNAPSHOT_STALE_DAYS, now);
-  const stale = f.state === "stale" ? ` That snapshot is ${formatDuration(f.ageMs)} old, so at least one weekly scan was missed.` : "";
-  if (!row) return `Not in the ${date} snapshot, which covers the S&P 500 and Nasdaq-100.${stale}`;
+  const stale = f.state === "stale" ? ` That snapshot is ${formatDuration(f.ageMs)} old, so the weekly scan has missed at least 1 run.` : "";
+  if (!row) return `Not in the ${date} snapshot, which covers the S&P\u00a0500 and Nasdaq-100.${stale}`;
   if (!row.scorable) return `In the ${date} snapshot, but not scored.${stale}`;
   const ranked = rank(snap.rows);
   const pos = ranked.findIndex((x) => x.symbol === symbol) + 1;

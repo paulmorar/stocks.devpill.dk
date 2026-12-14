@@ -1,12 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { Header } from "@/components/header";
+import { DataToggle } from "@/components/data-toggle";
+import { Header, MobileNav } from "@/components/header";
 import { ListsProvider } from "@/components/lists";
 import { ModeProvider } from "@/components/mode";
 import { authMode } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
-  title: "Stock Scout",
+  // No title of its own: the research and day-trading pages render a <title> from what they show (tab, list,
+  // stock), and a metadata title here would be a second one that Next re-applies over theirs after hydration.
+  title: { absolute: "", template: "%s · Stock Scout" },
   description: "Find and understand stocks: a long-term quality score and short-term trading setups, explained for experts and beginners.",
   robots: { index: false, follow: false },
 };
@@ -29,6 +32,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 Scoring inspired by The Traveling Trader&apos;s TTT Score methodology; thresholds are this app&apos;s own.
               </div>
             </footer>
+            <MobileNav />
+            {process.env.NODE_ENV !== "production" && <DataToggle />}
           </ListsProvider>
         </ModeProvider>
       </body>

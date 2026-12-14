@@ -77,12 +77,12 @@ describe("limited-history reporting", () => {
     const r = report(4);
     const table = renderToStaticMarkup(createElement(RankTable, { rows: [toRow(r)] }));
     const card = renderToStaticMarkup(createElement(ScoreCardMini, { r }));
-    expect(table).toContain("Limited history: 4 years");
-    expect(table).toContain("use just four annual reports");
-    expect(card).toContain("Limited history: 4 years");
+    expect(table).toContain("Limited history: 4\u00a0years");
+    expect(table).toContain("use just 4 annual reports");
+    expect(card).toContain("Limited history: 4\u00a0years");
     expect(card).toContain("provisional score");
     expect(card).toContain("early estimate");
-    expect(card).toContain("skip checks that need more history");
+    expect(card).toContain("skips checks that need more history");
   });
 
   it.each([undefined, 3, 5, 10])("does not invent limited-history metadata for %s years", (years) => {

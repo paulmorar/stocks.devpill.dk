@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LONG_TERM, useCached } from "@/lib/client";
 import type { NewsResult } from "@/lib/data/news-map";
 import { formatAge, formatTimestamp } from "@/lib/freshness";
-import { Updating } from "./ui";
+import { Loading, Updating } from "./ui";
 
 const MAX_SYMBOLS = 12;
 
@@ -45,21 +45,30 @@ export function NewsView({ result, subject, showSymbols = false, now = Date.now(
   );
 }
 
-function useNews(symbols: string[], enabled: boolean) {
+function useNews(symbols: string[], enabled: boolean, attempt: number) {
   const key = symbols.slice(0, MAX_SYMBOLS).join(",");
-  const { data: result, error, updating } = useCached<NewsResult>(enabled && key ? `/api/news?symbols=${encodeURIComponent(key)}` : undefined, LONG_TERM);
+  const { data: result, error, updating } = useCached<NewsResult>(enabled && key ? `/api/news?symbols=${encodeURIComponent(key)}` : undefined, LONG_TERM, attempt);
   return { result, error, updating };
 }
 
 const NOTE = "Headlines from Yahoo Finance, linked to the original stories. They are not part of the score.";
 
+function NewsError({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <p className="band-red" style={{ margin: 0 }}>
+      Couldn&apos;t load news: {error} <button className="linkish" onClick={onRetry}>Try again</button>
+    </p>
+  );
+}
+
 export function StockNews({ symbol }: { symbol: string }) {
-  const { result, error, updating } = useNews([symbol], true);
+  const [attempt, setAttempt] = useState(0);
+  const { result, error, updating } = useNews([symbol], true, attempt);
   return (
     <section className="panel small">
-      <h3>Recent news <Updating on={updating} /></h3>
+      <h2>Recent news <Updating on={updating} /></h2>
       <p className="tiny muted">{NOTE}</p>
-      {result ? <NewsView result={result} subject={symbol} /> : error ? <p className="band-red" style={{ margin: 0 }}>Couldn&apos;t load news: {error}</p> : <div className="skeleton" style={{ height: 90 }} />}
+      {result ? <NewsView result={result} subject={symbol} /> : error ? <NewsError error={error} onRetry={() => setAttempt((n) => n + 1)} /> : <Loading height={90} label="Loading news…" />}
     </section>
   );
 }
@@ -67,7 +76,8 @@ export function StockNews({ symbol }: { symbol: string }) {
 /** News for a list of stocks, fetched only when opened so browsing lists costs no news requests. */
 export function ListNews({ symbols, name }: { symbols: string[]; name: string }) {
   const [open, setOpen] = useState(false);
-  const { result, error, updating } = useNews(symbols, open);
+  const [attempt, setAttempt] = useState(0);
+  const { result, error, updating } = useNews(symbols, open, attempt);
   if (!symbols.length) return null;
   return (
     <details className="small" style={{ marginTop: 12 }} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
@@ -77,7 +87,7 @@ export function ListNews({ symbols, name }: { symbols: string[]; name: string })
           {NOTE}
           {symbols.length > MAX_SYMBOLS && ` Showing the first ${MAX_SYMBOLS} of ${symbols.length} stocks.`}
         </p>
-        {result ? <NewsView result={result} subject="these stocks" showSymbols /> : error ? <p className="band-red">Couldn&apos;t load news: {error}</p> : open && <div className="skeleton" style={{ height: 90 }} />}
+        {result ? <NewsView result={result} subject="these stocks" showSymbols /> : error ? <NewsError error={error} onRetry={() => setAttempt((n) => n + 1)} /> : open && <Loading height={90} label="Loading news…" />}
       </div>
     </details>
   );
