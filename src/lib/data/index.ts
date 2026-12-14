@@ -2,7 +2,7 @@ import "server-only";
 import type { CompanyData, CompanyProfile, DailyBar, IntradayBar, PeriodRow, PricePoint } from "../types";
 import { currencyUnit } from "../util";
 import { cached, TTL } from "./cache";
-import { demoBenchmark, demoCompany, demoDaily, demoIntraday, DEMO_SYMBOLS, isDemoSymbol } from "./demo";
+import { demoBenchmark, demoCompany, demoDaily, demoIntraday, DEMO_SYMBOLS, isDemoSymbol, SEARCHABLE_DEMO_SYMBOLS } from "./demo";
 import { fmpAnnual, fmpEnabled } from "./fmp";
 import { mergeAnnual } from "./merge";
 import { secCompanyFacts } from "./sec";
@@ -112,7 +112,7 @@ export async function getScreen(id: ScreenId, count = 25): Promise<ScreenerHit[]
 export async function search(query: string) {
   if (demoMode()) {
     const q = query.toUpperCase();
-    return DEMO_SYMBOLS.filter((s) => s.includes(q) || demoCompany(s)?.profile.name.toUpperCase().includes(q)).map((s) => ({
+    return SEARCHABLE_DEMO_SYMBOLS.filter((s) => s.includes(q) || demoCompany(s)?.profile.name.toUpperCase().includes(q)).map((s) => ({
       symbol: s, name: demoCompany(s)?.profile.name ?? s, exchange: "DEMO", type: "EQUITY",
     }));
   }
@@ -121,3 +121,4 @@ export async function search(query: string) {
 
 export type { ScreenId, ScreenerHit };
 export { DEMO_SYMBOLS };
+export { datasetSymbols, isDemoDataset, type DemoDataset } from "./demo";

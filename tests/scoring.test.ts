@@ -189,6 +189,12 @@ describe("scoreCompany on demo companies", () => {
     expect(summary.expert + summary.simple).not.toContain("undefined");
   });
 
+  it("puts the right article before the band word", () => {
+    const result = scoreCompany(demo("NWSW"));
+    expect(result.band).toBe("lime");
+    expect(summarize("Northwind", result).simple).toContain("out of 100, an excellent result");
+  });
+
   it("dilution red flag fires above 4%/yr", () => {
     const c = demo("NWSW");
     let sh = 1e9;

@@ -8,7 +8,7 @@ import { hasLimitedHistory, type PillarId } from "@/lib/scoring/types";
 import { TREND_ICON, type TrendState } from "@/lib/trend";
 import { signedPct } from "@/lib/util";
 import { useMode } from "./mode";
-import { HistoryBadge, Term } from "./ui";
+import { HistoryBadge, rowLink, Term } from "./ui";
 import { useWatchlist } from "./lists";
 import { Icon } from "./icon";
 
@@ -34,12 +34,21 @@ export function Delta({ d }: { d?: number | null }) {
   return <span className={`delta num ${d > 0 ? "band-lime" : "band-red"}`}>{d > 0 ? "▲" : "▼"}{Math.abs(d)}</span>;
 }
 
-export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onOpen }: {
+export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onOpen, order }: {
   rows: RadarRow[]; startRank?: number; showDelta?: boolean; returnTo?: string; onOpen?: () => void;
+  /**
+   * While scores are still arriving: the symbols in a fixed order. Each one not loaded yet keeps a placeholder row of
+   * the real height, so rows fill in place instead of pushing each other down. Rank numbers wait until all are in.
+   */
+  order?: string[];
 }) {
   const router = useRouter();
   const { mode } = useMode();
   const watchlist = useWatchlist();
+  const go = (href: string) => {
+    onOpen?.();
+    router.push(href);
+  };
   return (
     <div className="ranking-results">
       <div className="scroll-x">
@@ -56,26 +65,31 @@ export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onO
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.symbol} className="click" onClick={(e) => {
-              if (e.target instanceof Element && e.target.closest("a, button")) return;
-              onOpen?.();
-              router.push(stockHref(r.symbol, returnTo));
-            }}>
-              <td className="faint num rank-no">{startRank + i}</td>
+          {(order ? order.map((s) => rows.find((r) => r.symbol === s) ?? s) : rows).map((r, i) => typeof r === "string" ? (
+            // Same cells as a real row, so hidden columns and widths match and nothing reflows when it fills in.
+            <tr key={`slot-${r}`} className="rank-placeholder" aria-hidden="true">
+              <td className="rank-no" />
+              <td className="company-column"><div className="skeleton" /></td>
+              <td className="score-cell"><div className="skeleton" /></td>
+              {PILLAR_COLS.map((c) => <td key={c.id} className="pcol"><div className="skeleton" /></td>)}
+              <td className="trend-col"><div className="skeleton" /></td>
+            </tr>
+          ) : (
+            <tr key={r.symbol} className="click" {...rowLink(stockHref(r.symbol, returnTo), go)}>
+              <td className="faint num rank-no">{order ? "" : r.scorable ? startRank + i : "—"}</td>
               <td className="company-column">
                 <div className="company-cell">
                 <span className="company-avatar" aria-hidden="true">{r.symbol.slice(0, 2)}</span>
                 <div className="company-info">
                 <div className="company-ticker">
-                  <Link className="ticker stock-link" href={stockHref(r.symbol, returnTo)} onNavigate={onOpen} aria-label={`Open ${r.name} (${r.symbol})`}>
+                  <Link className="ticker stock-link" href={stockHref(r.symbol, returnTo)} onNavigate={onOpen} aria-label={`Open ${r.name} (${r.symbol})`} translate="no">
                     <b>{r.symbol}</b>
                   </Link>
                   {r.scorecard === "financials" && <span className="chip f-outline" title="Financials scorecard">F</span>}
                   {r.capexMode && <span className="chip capex-outline" title="Spending more than 2× depreciation">CAPEX</span>}
                   {r.flags.length > 0 && <span className="band-red" title={r.flags.join("\n")}>⚑{r.flags.length > 1 ? r.flags.length : ""}</span>}
                 </div>
-                <div className="company-name" title={r.name}>{r.name}</div>
+                <div className="company-name" title={r.name} translate="no">{r.name}</div>
                 <div className="mobile-trend"><TrendPill state={r.trend} /></div>
                 </div>
                 <button
@@ -148,14 +162,14 @@ export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onO
         <span><span className="chip f-outline">F</span> financials scorecard</span>
         <span><span className="chip capex-outline">CAPEX</span> spending &gt;2× depreciation</span>
         {rows.some((r) => r.scorable && hasLimitedHistory(r.yearsOfHistory)) && (
-          <span>Scores marked Limited history use just four annual reports.</span>
+          <span>Scores marked Limited history use just 4 annual reports.</span>
         )}
       </div>
       <p className="tiny faint" style={{ marginTop: 6 }}>
         {mode === "expert" ? (
           <>
             <b>Trend</b> sits beside the score, not inside it: price vs its 200-day average, the average&apos;s slope, and days spent below it over 6 months.{" "}
-            <Term id="rs">RS</Term> = 12-month return vs S&amp;P 500 (skipping the last month). <Term id="ind">Ind</Term> = industry peers&apos; 6-month return vs S&amp;P 500.
+            <Term id="rs">RS</Term> = 12-month return vs S&amp;P&nbsp;500 (skipping the last month). <Term id="ind">Ind</Term> = industry peers&apos; 6-month return vs S&amp;P&nbsp;500.
           </>
         ) : (
           <>

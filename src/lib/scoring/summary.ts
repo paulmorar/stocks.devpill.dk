@@ -1,7 +1,7 @@
 import type { TrendResult } from "../trend";
 import { hasLimitedHistory, type Explain, type ScoreResult } from "./types";
 
-const BAND_WORD = { lime: "excellent", green: "good", amber: "middling", red: "weak" } as const;
+const BAND_WORD = { lime: "an excellent", green: "a good", amber: "a middling", red: "a weak" } as const;
 
 const STRENGTH: Record<string, string> = {
   value: "the price looks reasonable", growth: "the business is growing", quality: "the business earns strong profits", health: "its finances are solid",
@@ -40,6 +40,6 @@ export function summarize(name: string, s: ScoreResult, t?: TrendResult): Explai
     ? ` The score suggests ${STRENGTH[best.id]}${worst && worst.id !== best.id && worst.r < 0.6 ? `, but ${WEAKNESS[worst.id]}` : ""}.`
     : " There is not enough data to compare the pillars.";
   const expert = `${s.total}/100 (${s.band}). ${pillarText}${flagText}${trendTextE}`;
-  const simple = `${name} scores ${s.total} out of 100, a ${BAND_WORD[s.band]} result in this model.${businessText}${s.redFlags.length ? ` Serious warning signs limit the score, even if the price looks cheap.` : ""}${trendTextS}`;
+  const simple = `${name} scores ${s.total} out of 100, ${BAND_WORD[s.band]} result in this model.${businessText}${s.redFlags.length ? ` Serious warning signs limit the score, even if the price looks cheap.` : ""}${trendTextS}`;
   return { expert: expert + historyText, simple: simple + historyText };
 }

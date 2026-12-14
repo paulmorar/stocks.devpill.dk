@@ -137,10 +137,22 @@ export async function clearClientCache() {
 type Loaded<T> = { url?: string; data?: T; error?: string; updating?: boolean };
 
 /**
+ * Development only: the dataset picked with the data toggle (break-ui fixtures) travels to the API as `data=`, so each
+ * dataset has its own cache entries. Production builds never add it.
+ */
+export const DATASET_COOKIE = "scout-data";
+function withDataset(url: string) {
+  if (process.env.NODE_ENV === "production" || typeof document === "undefined") return url;
+  const set = new RegExp(`(?:^|; )${DATASET_COOKIE}=(\\w+)`).exec(document.cookie)?.[1];
+  return set && set !== "demo" ? `${url}${url.includes("?") ? "&" : "?"}data=${set}` : url;
+}
+
+/**
  * One URL: the cached answer at once, then the server's when the cached one is stale or missing. `updating` is true
  * while a shown answer is being refreshed. A changed `refreshKey` asks the server again. Without a URL, nothing loads.
  */
-export function useCached<T>(url: string | undefined, rule: CacheRule, refreshKey = 0) {
+export function useCached<T>(requested: string | undefined, rule: CacheRule, refreshKey = 0) {
+  const url = requested && withDataset(requested);
   const [s, setS] = useState<Loaded<T>>({});
   const seen = useRef(refreshKey);
   useEffect(() => {
@@ -152,6 +164,8 @@ export function useCached<T>(url: string | undefined, rule: CacheRule, refreshKe
       const hit = await readCache<T>(url, rule);
       if (!current) return;
       if (hit) setS({ url, data: hit.value, updating: hit.stale || force });
+      // A retry with nothing cached shows loading again instead of the old error.
+      else if (force) setS({ url });
       if (hit && !hit.stale && !force) return;
       try {
         const data = await fetchCached<T>(url);
@@ -191,6 +205,35 @@ export function useMany<T>(symbols: string[], urlOf: (s: string) => string, rule
     seen.current = refreshKey;
     const list = [...new Set(symbols)];
     const started = Date.now();
+    // Answers are applied together, at most once per frame, so a list of hundreds renders a few times instead of
+    // once per stock.
+    type Done = { s: string; v?: T; error?: string; shown: boolean };
+    let batch: Done[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const flush = () => {
+      timer = undefined;
+      const done = batch;
+      batch = [];
+      if (cancelled || !done.length) return;
+      const ok = done.filter((d) => d.v !== undefined);
+      if (ok.length) setData((d) => ({ ...d, ...Object.fromEntries(ok.map((x) => [x.s, x.v as T])) }));
+      setErrors((er) => {
+        let next = er;
+        for (const d of done) {
+          if (d.v !== undefined && d.s in next) next = Object.fromEntries(Object.entries(next).filter(([k]) => k !== d.s));
+          // A failed refresh keeps the cached answer on screen.
+          else if (d.error !== undefined && !d.shown) next = { ...next, [d.s]: d.error };
+        }
+        return next;
+      });
+      const refreshed = done.filter((d) => d.shown).length;
+      if (refreshed) setUpdating((n) => n - refreshed);
+      if (done.length > refreshed) setPending((n) => n - (done.length - refreshed));
+    };
+    const finish = (d: Done) => {
+      batch.push(d);
+      timer ??= setTimeout(flush, 16);
+    };
     void (async () => {
       const hits = await Promise.all(list.map((s) => readCache<T>(urlRef.current(s), rule)));
       if (cancelled) return;
@@ -203,19 +246,14 @@ export function useMany<T>(symbols: string[], urlOf: (s: string) => string, rule
         while (queue.length && !cancelled) {
           const s = queue.shift() as string;
           const url = urlRef.current(s);
-          const count = shown.has(s) ? setUpdating : setPending;
           try {
             // Another part of the page may have fetched it since this run started, such as an open detail panel.
             const recent = memory.get(url);
             const v = recent && recent.at >= started ? (recent.value as T) : await fetchCached<T>(url);
             if (cancelled) return;
-            setData((d) => ({ ...d, [s]: v }));
-            setErrors((er) => (s in er ? Object.fromEntries(Object.entries(er).filter(([k]) => k !== s)) : er));
+            finish({ s, v, shown: shown.has(s) });
           } catch (e) {
-            // A failed refresh keeps the cached answer on screen.
-            if (!cancelled && !shown.has(s)) setErrors((er) => ({ ...er, [s]: (e as Error).message }));
-          } finally {
-            if (!cancelled) count((n) => n - 1);
+            if (!cancelled) finish({ s, error: (e as Error).message, shown: shown.has(s) });
           }
         }
       };
@@ -223,6 +261,7 @@ export function useMany<T>(symbols: string[], urlOf: (s: string) => string, rule
     })();
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, [key, concurrency, refreshKey, rule]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -305,8 +344,8 @@ export const useRecent = () => useSymbolList("scout:recent", []);
 
 /* ── Weekly snapshot ── */
 
-export function useSnapshot() {
-  const { data: snap, error, updating } = useCached<Snapshot>("/api/radar", LONG_TERM);
+export function useSnapshot(refreshKey = 0) {
+  const { data: snap, error, updating } = useCached<Snapshot>("/api/radar", LONG_TERM, refreshKey);
   return { snap, error, updating };
 }
 

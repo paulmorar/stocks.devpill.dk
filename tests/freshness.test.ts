@@ -74,7 +74,7 @@ describe("data freshness panel", () => {
     };
     const html = renderToStaticMarkup(createElement(DataFreshness, { r: report(), snap, now: monday }));
     expect(html).toContain("Not in the Nov 8, 2026 snapshot");
-    expect(html).toContain("15 days old, so at least one weekly scan was missed");
+    expect(html).toContain("15 days old, so the weekly scan has missed at least 1 run");
     expect(renderToStaticMarkup(createElement(DataFreshness, { r: report(), snapError: "HTTP 500", now: monday }))).toContain("couldn&#x27;t load: HTTP 500");
   });
 });

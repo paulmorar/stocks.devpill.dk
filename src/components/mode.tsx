@@ -53,8 +53,8 @@ export function Explain({ e, className = "" }: { e: ExplainT; className?: string
   return (
     <div className={`explain ${className}`}>
       <p style={{ marginBottom: 4 }}>{main}</p>
-      <button className="linkish" onClick={() => setOther((v) => !v)}>
-        {other ? "Hide" : mode === "expert" ? "Plain-English version" : "Show the technical version"}
+      <button className="linkish" aria-expanded={other} onClick={() => setOther((v) => !v)}>
+        {other ? "Hide" : "Show"} the {mode === "expert" ? "plain-English" : "technical"} version
       </button>
       {other && <div className="alt">{alt}</div>}
     </div>

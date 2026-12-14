@@ -7,22 +7,22 @@ import { Disclaimer } from "@/components/ui";
 const PILLARS = [
   {
     name: "Value", pts: 25,
-    simple: "Is the price fair? We compare it with the company's past valuations. We also look at expected growth and how much cash the business generates for the price you pay.",
+    simple: "Is the price fair? The score compares it with the company's past valuations. It also looks at expected growth and how much cash the business generates for the price you pay.",
     expert: "P/E vs own median over up to 5 available fiscal years · PEG · forward vs trailing EPS · FCF yield.",
   },
   {
     name: "Growth", pts: 25,
-    simple: "Is the business growing? We look at sales growth over the history we have, up to 5 and 10 years. We also check whether profit and cash flow have risen consistently.",
+    simple: "Is the business growing? The score looks at sales growth over the available history, up to 5 and 10 years. It also checks whether profit and cash flow have risen consistently.",
     expert: "Revenue CAGR over 3 to 5 years, plus a separate long-run check when enough history exists. Net income and cash-flow trends combine the frequency of increases with CAGR and include TTM data.",
   },
   {
     name: "Quality", pts: 30,
-    simple: "Does the business earn strong returns on the money invested? We check how steady its profit margins are and how much of its reported profit turns into cash.",
+    simple: "Does the business earn strong returns on the money invested? The score checks how steady its profit margins are and how much of its reported profit turns into cash.",
     expert: "ROIC · operating-margin stability (σ and slope) · cash conversion · ROIC durability.",
   },
   {
     name: "Financial Health", pts: 20,
-    simple: "Can the company meet its financial commitments? We check debt, interest payments, new share issues, and whether the business regularly has cash left over.",
+    simple: "Can the company meet its financial commitments? The score checks debt, interest payments, new share issues, and whether the business regularly has cash left over.",
     expert: "Net debt/EBITDA (debt/equity when EBITDA isn't positive) · share-count CAGR · interest coverage · years of positive FCF.",
   },
 ];
@@ -43,19 +43,19 @@ export default function Learn() {
         <h2>The score: 0 to 100</h2>
         <p className="muted small">
           {mode === "expert"
-            ? "The score has four pillars. Checks award partial credit on a sliding scale, and valuation uses the company's own history rather than a market benchmark. If data is missing, we skip the check and share its points across the remaining checks in that pillar. We exclude ETFs, funds, REITs, and companies with fewer than four annual reports."
-            : "The score covers four areas, each worth a share of the points. A check can earn some points without earning all of them. When data is missing, we skip that check rather than give it zero. Its points go to the remaining checks in the same area."}
+            ? "The score has 4 pillars. Checks award partial credit on a sliding scale, and valuation uses the company's own history rather than a market benchmark. If data is missing, the score skips the check and shares its points across the remaining checks in that pillar. ETFs, funds, REITs, and companies with fewer than 4 annual reports get no score."
+            : "The score covers 4 areas, each worth a share of the points. A check can earn some points without earning all of them. When data is missing, the score skips that check rather than give it zero. Its points go to the remaining checks in the same area."}
         </p>
         <p className="small muted">
-          With only four annual reports, we mark the score <b>Limited history</b>. Treat it as an early estimate.
-          Four consecutive reports let us measure three years of growth. We skip checks that need older data instead of filling in missing years.
-          Stocks in the S&amp;P 500 receive no extra points.
+          With only 4 annual reports, the score carries a <b>Limited history</b> label. Treat it as an early estimate.
+          Those 4 reports cover 3 years of growth, so the score skips checks that need older data instead of filling in missing years.
+          Stocks in the S&amp;P&nbsp;500 receive no extra points.
         </p>
         {PILLARS.map((p) => (
           <div key={p.name} className="check">
             <div className="head">
               <b>{p.name}</b>
-              <span className="pts">{p.pts} pts</span>
+              <span className="pts">{p.pts}&nbsp;pts</span>
             </div>
             <p className="small" style={{ marginBottom: 0 }}>{mode === "expert" ? p.expert : p.simple}</p>
           </div>
@@ -72,8 +72,8 @@ export default function Learn() {
         <h2>Red flags</h2>
         <p className="small muted">
           {mode === "expert"
-            ? "One red flag caps the score at 59; two or more cap it at 39. The main scorecard flags a TTM net loss, negative FCF in 2 of 3 years, share-count growth above 4% a year, or interest coverage below 2×. The financials scorecard flags a TTM loss, equity below 5% of assets, dividends above earnings in 2 of 3 years, share-count growth above 4% a year, or three consecutive declines in TBVPS."
-            : "Losses, cash burn, and repeated share issues can limit a score even when the stock looks cheap. One red flag holds the score at 59 or below. Two or more hold it at 39."}
+            ? "A single red flag caps the score at 59; 2 or more cap it at 39. The main scorecard flags a TTM net loss, negative FCF in 2 of 3 years, share-count growth above 4% a year, or interest coverage below 2×. The financials scorecard flags a TTM loss, equity below 5% of assets, dividends above earnings in 2 of 3 years, share-count growth above 4% a year, or 3 consecutive declines in TBVPS."
+            : "Losses, cash burn, and repeated share issues can limit a score even when the stock looks cheap. A single red flag holds the score at 59 or below, and 2 or more hold it at 39."}
         </p>
       </section>
 
@@ -83,13 +83,13 @@ export default function Learn() {
           <span className="chip f">F</span>{" "}
           {mode === "expert"
             ? "Banks, brokers, insurers, asset managers, card lenders and clearing-house exchanges use a financials scorecard (P/E and P/TBV vs history, shareholder yield, TBVPS growth, ROE, ROA, equity/assets, payout). Visa, Mastercard and PayPal stay on the main card."
-            : "Borrowing is part of how banks and insurers do business. We use a separate scorecard that compares what they own with what they owe and measures returns on shareholders' money."}
+            : "Borrowing is part of how banks and insurers do business, so they get a separate scorecard. It compares what they own with what they owe and measures returns on shareholders' money."}
         </p>
         <p className="small" style={{ marginBottom: 0 }}>
           <span className="chip capex">CAPEX</span>{" "}
           {mode === "expert"
             ? "When capex exceeds 2× depreciation, cash conversion and cash-flow trends subtract only estimated maintenance capex (approximately D&A). FCF yield, FCF history, and red flags still use all capex. Debt-funded expansion can still limit the score."
-            : "A company building new data centers may spend much more than it needs to keep its existing business running. In some checks, we count only estimated maintenance spending. Other checks still count all spending, so borrowing to expand can still limit the score."}
+            : "A company building new data centers may spend much more than it needs to keep its existing business running. Some checks count only estimated maintenance spending. Other checks still count all spending, so borrowing to expand can still limit the score."}
         </p>
       </section>
 
@@ -97,7 +97,7 @@ export default function Learn() {
         <h2>The trend (kept separate)</h2>
         <p className="small muted">
           {mode === "expert"
-            ? "Trend uses the 200-DMA. Uptrend means price and the 50-DMA are above a rising 200-DMA. Recovering means price has moved back above it after spending most of six months below. Weakening means price has slipped below before the averages turn down. The other states are Mixed and Downtrend. RS compares the 12-1 month return with SPY. Ind compares industry peers with SPY over six months, with an industry ETF fallback."
+            ? "Trend uses the 200-DMA. Uptrend means price and the 50-DMA are above a rising 200-DMA. Recovering means price has moved back above it after spending most of 6 months below. Weakening means price has slipped below before the averages turn down. The other states are Mixed and Downtrend. RS compares the 12-1 month return with SPY. Ind compares industry peers with SPY over 6 months, with an industry ETF fallback."
             : "The score describes the business. The trend describes its share price. A company can score well while its price falls. Read both before drawing a conclusion."}
         </p>
         <div className="grid two small">
@@ -136,8 +136,8 @@ export default function Learn() {
       </section>
 
       <p className="tiny faint">
-        This methodology is adapted from The Traveling Trader&apos;s &quot;How the TTT Score Works&quot;. The original does not publish check thresholds.
-        We set our own scales and show them on each check in Expert mode, so our scores will not match TTT&apos;s published numbers.
+        This methodology is adapted from <span translate="no">The Traveling Trader</span>&rsquo;s &ldquo;How the TTT Score Works&rdquo;. The original does not publish check thresholds.{" "}
+        <span translate="no">Stock Scout</span> sets its own scales and shows them on each check in Expert mode, so its scores will not match TTT&rsquo;s published numbers.
       </p>
       <Disclaimer />
     </div>

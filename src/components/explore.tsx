@@ -62,8 +62,10 @@ export function RankingFilters({ filters: f, onChange }: { filters: Filters; onC
           <Icon name="search" size={17} />
           <input
             type="search"
-            placeholder="Ticker, company or industry"
-            aria-label="Filter by ticker, name or industry"
+            name="filter"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Ticker, company or industry…"
             value={f.q}
             onChange={(e) => onChange({ ...f, q: e.target.value })}
           />
@@ -75,7 +77,7 @@ export function RankingFilters({ filters: f, onChange }: { filters: Filters; onC
       <div className={`filter-options${expanded ? " expanded" : ""}`} id={id} role="group" aria-label="Additional filters">
         <label className="filter-field">
           <span>Price trend</span>
-          <select aria-label="Trend" value={f.trend ?? ""} onChange={(e) => onChange({ ...f, trend: TRENDS.find((t) => t === e.target.value) })}>
+          <select value={f.trend ?? ""} onChange={(e) => onChange({ ...f, trend: TRENDS.find((t) => t === e.target.value) })}>
             <option value="">Any trend</option>
             {TRENDS.map((t) => (
               <option key={t} value={t}>{t}</option>
@@ -84,7 +86,7 @@ export function RankingFilters({ filters: f, onChange }: { filters: Filters; onC
         </label>
         <label className="filter-field">
           <span>Business score</span>
-          <select aria-label="Minimum score" value={f.minScore} onChange={(e) => onChange({ ...f, minScore: Number(e.target.value) })}>
+          <select value={f.minScore} onChange={(e) => onChange({ ...f, minScore: Number(e.target.value) })}>
             {MIN_SCORES.map((m) => (
               <option key={m} value={m}>{m ? `${m}+` : "Any score"}</option>
             ))}
@@ -92,7 +94,7 @@ export function RankingFilters({ filters: f, onChange }: { filters: Filters; onC
         </label>
         <label className="filter-field">
           <span>Financial history</span>
-          <select aria-label="Financial history" value={f.history} onChange={(e) => onChange({ ...f, history: e.target.value as Filters["history"] })}>
+          <select value={f.history} onChange={(e) => onChange({ ...f, history: e.target.value as Filters["history"] })}>
             <option value="all">Any history</option>
             <option value="full">5+ annual reports</option>
             <option value="limited">Limited history (4 reports)</option>

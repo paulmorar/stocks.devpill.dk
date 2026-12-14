@@ -6,6 +6,7 @@ import {
   applyOp, countSymbols, DEFAULT_WATCHLIST, defaultDoc, exportFile, type ListOp, type ListsDoc, MAX_NAME, normalizeDoc,
   parseExportFile, PORTFOLIO, type PortableList, type SavedList, toPortable, WATCHLIST,
 } from "@/lib/lists/model";
+import { StableLabel } from "./ui";
 
 /**
  * Watchlist, My portfolio and named lists, shared by every page. Lists are saved to the signed-in account when
@@ -76,8 +77,10 @@ const randomId = () =>
 
 const opKey = (op: ListOp) => `${op.op}:${"list" in op ? op.list : ""}:${"symbol" in op ? op.symbol : ""}`;
 
+const stocks = (n: number) => `${n} stock${n === 1 ? "" : "s"}`;
+
 export const describeLists = (lists: readonly PortableList[]) =>
-  `${lists.map((l) => `${l.name} (${l.symbols.length})`).join(", ")}: ${countSymbols(lists)} stocks in ${lists.length} list${lists.length === 1 ? "" : "s"}`;
+  `${lists.map((l) => `${l.name} (${l.symbols.length})`).join(", ")}: ${stocks(countSymbols(lists))} in ${lists.length} list${lists.length === 1 ? "" : "s"}`;
 
 interface ListsApi {
   ready: boolean;
@@ -319,8 +322,10 @@ export function AddToLists({ symbol }: { symbol: string }) {
               if ((await l.apply({ op: "create", name, symbols: [symbol] })).ok) setName("");
             }}
           >
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New list" maxLength={MAX_NAME} aria-label="New list name" style={{ flex: 1, minWidth: 0 }} />
-            <button className="btn" disabled={!name.trim() || l.isSaving("create::")}>Create</button>
+            <input name="list-name" autoComplete="off" required value={name} onChange={(e) => setName(e.target.value)} placeholder="New list name…" maxLength={MAX_NAME} aria-label="New list name" style={{ flex: 1, minWidth: 0 }} />
+            <button className="btn" disabled={l.isSaving("create::")}>
+              <StableLabel current={l.isSaving("create::") ? "Creating…" : "Create list"} all={["Create list", "Creating…"]} />
+            </button>
           </form>
         </div>
       )}
@@ -358,8 +363,10 @@ export function NamedLists({ selected, onSelect }: { selected?: SavedList; onSel
             }
           }}
         >
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New list name" maxLength={MAX_NAME} aria-label="New list name" />
-          <button className="btn" disabled={!name.trim() || !l.ready}>Create list</button>
+          <input name="list-name" autoComplete="off" required value={name} onChange={(e) => setName(e.target.value)} placeholder="New list name…" maxLength={MAX_NAME} aria-label="New list name" />
+          <button className="btn" disabled={!l.ready || l.isSaving("create::")}>
+            <StableLabel current={l.isSaving("create::") ? "Creating…" : "Create list"} all={["Create list", "Creating…"]} />
+          </button>
         </form>
       </div>
       {selected && (
@@ -373,8 +380,10 @@ export function NamedLists({ selected, onSelect }: { selected?: SavedList; onSel
                 if ((await l.apply({ op: "rename", list: selected.id, name: renaming })).ok) setRenaming(undefined);
               }}
             >
-              <input value={renaming} onChange={(e) => setRenaming(e.target.value)} maxLength={MAX_NAME} aria-label="List name" autoFocus />
-              <button className="btn">Save name</button>
+              <input name="list-name" autoComplete="off" required value={renaming} onChange={(e) => setRenaming(e.target.value)} maxLength={MAX_NAME} aria-label="List name" autoFocus />
+              <button className="btn" disabled={l.isSaving(`rename:${selected.id}:`)}>
+                <StableLabel current={l.isSaving(`rename:${selected.id}:`) ? "Saving…" : "Save name"} all={["Save name", "Saving…"]} />
+              </button>
               <button type="button" className="linkish" onClick={() => setRenaming(undefined)}>Cancel</button>
             </form>
           ) : (
@@ -383,7 +392,9 @@ export function NamedLists({ selected, onSelect }: { selected?: SavedList; onSel
               <button
                 className="linkish"
                 onClick={async () => {
-                  if (!window.confirm(`Delete the list "${selected.name}"? The ${selected.symbols.length} stocks in it stay in your other lists.`)) return;
+                  const n = selected.symbols.length;
+                  const kept = n === 0 ? "" : n === 1 ? " The stock in it stays in your other lists." : ` The ${n} stocks in it stay in your other lists.`;
+                  if (!window.confirm(`Delete the list “${selected.name}”?${kept}`)) return;
                   if ((await l.apply({ op: "delete", list: selected.id })).ok) onSelect(undefined);
                 }}
               >
@@ -427,11 +438,12 @@ export function ListsSync() {
   const importLists = (lists: PortableList[], from: string) => {
     if (!lists.length) return setMessage(`There is nothing to import from ${from}.`);
     if (window.confirm(`Import ${describeLists(lists)}? Stocks are added to lists with the same name; nothing is removed.`)) {
-      run({ op: "import", lists }, `Imported ${countSymbols(lists)} stocks from ${from}.`);
+      run({ op: "import", lists }, `Imported ${stocks(countSymbols(lists))} from ${from}.`);
     }
   };
 
-  if (s.mode === "loading") return null;
+  // The status row's height while the storage mode loads, so the list controls below don't move when it arrives.
+  if (s.mode === "loading") return <div className="skeleton sk-lists-status" aria-hidden="true" />;
   if (s.mode === "error") {
     return (
       <div className="banner warn small" style={{ marginBottom: 10 }}>
@@ -449,7 +461,7 @@ export function ListsSync() {
           <b>Save your lists to your account?</b> Then they are the same on every device you sign in on. This browser has{" "}
           {describeLists(local)}.
           <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn primary" disabled={busy} onClick={() => run({ op: "import", lists: local }, `Imported ${countSymbols(local)} stocks.`)}>
+            <button className="btn primary" disabled={busy} onClick={() => run({ op: "import", lists: local }, `Imported ${stocks(countSymbols(local))}.`)}>
               Import these lists
             </button>
             <button className="btn" disabled={busy} onClick={() => run({ op: "import", lists: [] }, "Your account starts with empty lists.")}>
@@ -470,7 +482,7 @@ export function ListsSync() {
                 : "Lists are saved in this browser only."}
         </span>
         <button className="linkish" onClick={() => download(`stock-scout-lists-${new Date().toISOString().slice(0, 10)}.json`, exportFile(l.doc, new Date().toISOString()))}>
-          Export
+          Export lists
         </button>
         <button className="linkish" onClick={() => file.current?.click()} disabled={busy}>Import a file</button>
         {s.mode === "account" && s.stored && local.length > 0 && (
@@ -493,6 +505,7 @@ export function ListsSync() {
           ref={file}
           type="file"
           accept="application/json,.json"
+          aria-label="Import lists from a file"
           hidden
           onChange={async (e) => {
             const f = e.target.files?.[0];
