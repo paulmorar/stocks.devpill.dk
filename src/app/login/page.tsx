@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { authMode, githubConfigured, parseUsers, safeNext } from "@/lib/auth/session";
+import { Icon } from "@/components/icon";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Sign in" };
@@ -24,8 +25,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <div style={{ maxWidth: 380, margin: "48px auto" }}>
       <div className="panel">
-        <div style={{ fontSize: 34, textAlign: "center" }} aria-hidden>
-          🚀
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }} aria-hidden="true">
+          <span className="brand-mark"><Icon name="day" size={22} /></span>
         </div>
         <h1 style={{ textAlign: "center" }} translate="no">Stock Scout</h1>
         <p className="muted small" style={{ textAlign: "center" }}>

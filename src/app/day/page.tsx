@@ -38,7 +38,7 @@ export default function DayPage() {
 function DaySkeleton() {
   return (
     <div className="stack">
-      <Loading height={104} label="Loading day trading…" />
+      <Loading className="sk-heading" label="Loading day trading…" />
       <div className="skeleton sk-banner" aria-hidden="true" />
       <div className="skeleton sk-scanner" aria-hidden="true" />
     </div>
@@ -70,7 +70,11 @@ function Day({ onTitle }: { onTitle: (title: string) => void }) {
   const setTab = (id: (typeof LISTS)[number]["id"]) => window.history.replaceState(null, "", dayHref({ list: id === "most_actives" ? undefined : id }));
   // The checkbox answers at once; the address catches up in a transition, and Back or Forward reset it from the address.
   const [onlySetups, setOnly] = useState(urlSetups);
-  useEffect(() => setOnly(urlSetups), [urlSetups]);
+  const [seenSetups, setSeenSetups] = useState(urlSetups);
+  if (urlSetups !== seenSetups) {
+    setSeenSetups(urlSetups);
+    setOnly(urlSetups);
+  }
   const setOnlySetups = (on: boolean) => {
     setOnly(on);
     window.history.replaceState(null, "", dayHref({ setups: on ? "long" : undefined }));
@@ -97,12 +101,12 @@ function Day({ onTitle }: { onTitle: (title: string) => void }) {
     : scoring
       ? symbols.flatMap<ShortTermResult | string>((s) => (data[s] ? (keep(data[s]!) ? [data[s]!] : []) : [s]))
       : symbols.map((s) => data[s]).filter((r): r is ShortTermResult => !!r && keep(r)).sort((a, b) => b.activity - a.activity);
+  const empty = onlySetups && symbols.length ? "no-setups" : tab === "watchlist" && !meta?.demo ? "watchlist" : "list";
 
   return (
     <div className="stack">
       <section className="page-heading">
         <div>
-          <div className="eyebrow">Short-term</div>
           <h1>Day trading</h1>
           <p className="muted">Stocks moving today, the patterns they show, and how many shares a stop-loss allows. Prices are delayed.</p>
         </div>
@@ -111,7 +115,7 @@ function Day({ onTitle }: { onTitle: (title: string) => void }) {
         <Only mode="beginner">
           <b>Read this first.</b> Day trading means buying and selling within hours. Most people who try it lose money, mostly to fast moves and
           their own emotions. Never trade money you can&apos;t afford to lose, always decide your exit (<Term id="stop">stop-loss</Term>) before you buy,
-          and risk only a small slice — 1% is common — of your account on any one trade. The &ldquo;setups&rdquo; below are patterns, not predictions.
+          and risk only a small slice of your account, often 1%, on any one trade. The &ldquo;setups&rdquo; below are patterns, not predictions.
         </Only>
         <Only mode="expert">
           <b>Short-term signals only.</b> Pattern detection on delayed Yahoo data (5-min bars, typically ~15 min delay) — fine for screening, not for
@@ -151,7 +155,7 @@ function Day({ onTitle }: { onTitle: (title: string) => void }) {
         )}
         <Only mode="beginner">
           <p className="small muted">
-            Sorted by how &ldquo;in play&rdquo; each stock is — moving a lot, on lots of trading. Tap a row for the full picture and an explanation.
+            Sorted by how &ldquo;in play&rdquo; each stock is: moving a lot, on lots of trading. Tap a row for the full picture and an explanation.
           </p>
         </Only>
         {slots.length > 0 ? (
@@ -199,26 +203,22 @@ function Day({ onTitle }: { onTitle: (title: string) => void }) {
         </div>
         ) : listQ.error && !listQ.data && tab !== "watchlist" ? (
           <ErrorState title="Couldn't load this list." detail={listQ.error} onRetry={() => setRefresh((n) => n + 1)} />
-        ) : (
-          <EmptyState icon="day" title={onlySetups && symbols.length ? "No long setups right now" : tab === "watchlist" && !meta?.demo ? "Your watchlist is empty" : "Nothing to show yet"}>
-            {onlySetups && symbols.length ? (
-              <>
-                <p>None of these stocks shows a long setup at the moment. Not trading is a valid choice.</p>
-                <button className="btn" onClick={() => setOnlySetups(false)}>Show all stocks</button>
-              </>
-            ) : tab === "watchlist" && !meta?.demo ? (
-              <>
-                <p>Add stocks from search or from a ranking row, then scan them here.</p>
-                <button className="btn primary" onClick={() => document.getElementById("stock-search")?.focus()}>Find a company</button>
-              </>
-            ) : (
-              <>
-                <p>This list has no stocks right now. Try another list or refresh.</p>
-                <button className="btn" onClick={() => setRefresh((n) => n + 1)}>Refresh</button>
-              </>
-            )}
-          </EmptyState>
-        )}
+        ) : empty === "no-setups" ? (
+            <EmptyState icon="day" title="No long setups right now">
+              <p>None of these stocks shows a long setup at the moment. Not trading is a valid choice.</p>
+              <button className="btn" onClick={() => setOnlySetups(false)}>Show all stocks</button>
+            </EmptyState>
+          ) : empty === "watchlist" ? (
+            <EmptyState icon="day" title="Your watchlist is empty">
+              <p>Add stocks from search or from a ranking row, then scan them here.</p>
+              <button className="btn primary" onClick={() => document.getElementById("stock-search")?.focus()}>Find a company</button>
+            </EmptyState>
+          ) : (
+            <EmptyState icon="day" title="Nothing to show yet">
+              <p>This list has no stocks right now. Try another list or refresh.</p>
+              <button className="btn" onClick={() => setRefresh((n) => n + 1)}>Refresh</button>
+            </EmptyState>
+          )}
         {(listLoading || pending > 0) && <p className="sr-only" role="status">Loading the scanner…</p>}
         {Object.keys(errors).length > 0 && (
           <p className="tiny faint">
@@ -291,7 +291,10 @@ function Detail({ symbol, onClose }: { symbol: string; onClose: () => void }) {
             <span translate="no">{symbol}</span> <span className="num">{fmtPrice(r.last)}</span>{" "}
             <span className={`num ${r.changePct >= 0 ? "band-green" : "band-red"}`}>{signedPct(r.changePct, 2)}</span>
           </h2>
-          <div className="tiny faint">Session {fmtDate(r.sessionDate)} · prior close {fmtPrice(r.prevClose)} <Updating on={updating} /></div>
+          <div className="row tiny faint" style={{ gap: "2px 12px" }}>
+            <span>Session {fmtDate(r.sessionDate)}</span>
+            <span>Prior close {fmtPrice(r.prevClose)} <Updating on={updating} /></span>
+          </div>
         </div>
         <div className="row">
           <Link className="btn" href={`/stock/${encodeURIComponent(symbol)}`}>Long-term score</Link>
@@ -355,7 +358,7 @@ function Detail({ symbol, onClose }: { symbol: string; onClose: () => void }) {
           <p style={{ marginTop: 10 }}>
             <b className="num">{size.shares.toLocaleString("en-US")} {size.shares === 1 ? "share" : "shares"}</b> ({money(size.positionValue)}, {pct(size.pctOfAccount, 0)} of account). If the stop is hit you lose about{" "}
             <b className="num">{money(size.shares * size.perShare)}</b>.
-            {size.pctOfAccount > 1 && <span className="band-amber"> That&apos;s more than your whole account — it would need margin (borrowed money). Widen nothing; reduce risk instead.</span>}
+            {size.pctOfAccount > 1 && <span className="band-amber"> That&apos;s more than your whole account, so it would need margin (borrowed money). Widen nothing; reduce risk instead.</span>}
             {r.atr && size.perShare < r.atr * 0.5 && (
               <span className="band-amber"> Your stop is tighter than half a normal day&apos;s move ({fx(r.atr, 2)}), so noise may knock you out.</span>
             )}
@@ -388,9 +391,9 @@ function SetupCard({ s, onUse }: { s: Setup; onUse: () => void }) {
   return (
     <div className={`setup ${s.bias}`}>
       <div className="row between">
-        <b>{s.label}</b>
+        <b className="setup-title">{s.label}</b>
         <span className="tiny muted">
-          {s.bias === "long" ? (mode === "expert" ? "Long bias" : "Possible buy pattern") : s.bias === "short" ? "Short bias" : "Caution"} · strength {Math.round(s.strength * 100)}%
+          {s.bias === "long" ? (mode === "expert" ? "Long bias" : "Possible buy pattern") : s.bias === "short" ? "Short bias" : "Caution"}, strength {Math.round(s.strength * 100)}%
         </span>
       </div>
       <Explain e={s.explain} className="small" />

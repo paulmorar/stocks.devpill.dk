@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useId, useRef, type MouseEvent, type ReactNode } from "react";
 import { GLOSSARY } from "@/lib/glossary";
 import type { LongTermReport } from "@/lib/analyze";
-import { formatTimestamp } from "@/lib/freshness";
 import { hasLimitedHistory, type Band, type PillarResult } from "@/lib/scoring/types";
 import { TREND_ICON, type TrendResult } from "@/lib/trend";
 import { fmtDate, fmtPrice, signedPct } from "@/lib/util";
@@ -75,13 +74,10 @@ export function TrendBadge({ t, compact = false }: { t?: TrendResult; compact?: 
   return (
     <div>
       <span className={`trend trend-${t.state}`}>{TREND_ICON[t.state]} {t.state}</span>
-      <div className="tiny muted num">
-        {compact ? "RS" : <Term id="rs">RS</Term>} {t.rs !== undefined ? signedPct(t.rs) : "—"}
+      <div className="tiny muted num rsline">
+        <span>{compact ? "RS" : <Term id="rs">RS</Term>} {t.rs !== undefined ? signedPct(t.rs) : "—"}</span>
         {!compact || t.ind !== undefined ? (
-          <>
-            {" · "}
-            {compact ? "Ind" : <Term id="ind">Ind</Term>} {t.ind !== undefined ? signedPct(t.ind) : "—"}
-          </>
+          <span>{compact ? "Ind" : <Term id="ind">Ind</Term>} {t.ind !== undefined ? signedPct(t.ind) : "—"}</span>
         ) : null}
       </div>
     </div>
@@ -105,7 +101,9 @@ export function Chips({ r }: { r: LongTermReport }) {
       {r.score.scorable && <HistoryBadge years={r.score.yearsOfHistory} />}
       {r.score.redFlags.length > 0 && (
         <span className="chip flag" title={r.score.redFlags.map((f) => f.label).join("\n")}>
-          ⚑ {r.score.redFlags.length}
+          <Icon name="flag" size={12} />
+          <span aria-hidden="true">{r.score.redFlags.length}</span>
+          <span className="sr-only">{r.score.redFlags.length === 1 ? "1 red flag" : `${r.score.redFlags.length} red flags`}</span>
         </span>
       )}
     </div>
@@ -232,42 +230,53 @@ export function LineChart({
 }) {
   const W = 760;
   const H = height;
-  const pad = { l: 8, r: 52, t: 10, b: 22 };
+  const pad = { t: 10, b: 4 };
   const vals = data.flatMap((d) => series.map((s) => d[s.key])).filter((v): v is number => typeof v === "number");
   if (data.length < 2 || !vals.length) return <p className="muted small">Not enough data to chart.</p>;
   const min = Math.min(...vals);
   const max = Math.max(...vals);
   const span = max - min || 1;
-  const x = (i: number) => pad.l + (i / (data.length - 1)) * (W - pad.l - pad.r);
+  const x = (i: number) => (i / (data.length - 1)) * W;
   const y = (v: number) => pad.t + (1 - (v - min) / span) * (H - pad.t - pad.b);
   const ticks = [min, min + span / 2, max];
-  // Daily charts are keyed by calendar day, intraday ones by timestamp, which reads best in the viewer's own time zone.
-  const axis = (v: unknown) => (typeof v !== "string" ? "" : v.includes("T") ? formatTimestamp(v) : fmtDate(v));
+  // Whole numbers only when the range is wide; a narrow intraday range of a large price would round to uneven labels.
+  const tickLabels = ticks.map((t) => fmtPrice(t, t >= 100 && span >= 20 ? 0 : 2));
+  // Daily charts are keyed by calendar day. Intraday ones by timestamp: the time in the viewer's own zone, since the
+  // session date sits above the chart.
+  const axis = (v: unknown) => (typeof v !== "string" ? "" : v.includes("T")
+    ? new Date(v).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" })
+    : fmtDate(v));
   const first = axis(data[0]?.[xKey]);
   const lastLabel = axis(data.at(-1)?.[xKey]);
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Price chart">
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" />
-            <text x={W - pad.r + 6} y={y(t) + 4} fontSize="11" fill="var(--faint)" className="num">
-              {fmtPrice(t, t >= 100 ? 0 : 2)}
-            </text>
-          </g>
-        ))}
-        {series.map((s) => {
-          let d = "";
-          data.forEach((row, i) => {
-            const v = row[s.key];
-            if (typeof v !== "number") return;
-            d += `${d ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)} `;
-          });
-          return <path key={s.key} d={d} fill="none" stroke={s.color} strokeWidth={s.width ?? 1.6} strokeDasharray={s.dash} />;
-        })}
-        <text x={pad.l} y={H - 4} fontSize="11" fill="var(--faint)">{first}</text>
-        <text x={W - pad.r} y={H - 4} fontSize="11" fill="var(--faint)" textAnchor="end">{lastLabel}</text>
-      </svg>
+      {/* The plot scales with its panel; the axis labels are page text, so they keep their size at every width. */}
+      <div className="chart">
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Price chart">
+          {ticks.map((t, i) => (
+            <line key={i} x1={0} x2={W} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          ))}
+          {series.map((s) => {
+            let d = "";
+            data.forEach((row, i) => {
+              const v = row[s.key];
+              if (typeof v !== "number") return;
+              d += `${d ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)} `;
+            });
+            return <path key={s.key} d={d} fill="none" stroke={s.color} strokeWidth={s.width ?? 1.6} strokeDasharray={s.dash} vectorEffect="non-scaling-stroke" />;
+          })}
+        </svg>
+        <div className="chart-y" aria-hidden="true">
+          <span className="chart-y-size">{tickLabels.reduce((a, b) => (b.length > a.length ? b : a))}</span>
+          {ticks.map((t, i) => (
+            <span key={i} style={{ top: `${(y(t) / H) * 100}%` }}>{tickLabels[i]}</span>
+          ))}
+        </div>
+        <div className="chart-x" aria-hidden="true">
+          <span>{first}</span>
+          <span>{lastLabel}</span>
+        </div>
+      </div>
       <div className="row tiny muted" style={{ gap: 14 }}>
         {series.map((s) => (
           <span key={s.key} className="row" style={{ gap: 5 }}>

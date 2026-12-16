@@ -24,10 +24,12 @@ export interface LongTermReport {
 }
 
 export async function analyzeLongTerm(symbol: string): Promise<LongTermReport> {
+  // The benchmark doesn't depend on the company, so it loads while the company does.
+  const spyCloses = getCloses("SPY", 300).catch(() => undefined);
   const company = await getCompany(symbol);
   const proxy = industryProxy(company.profile.industry, company.profile.sector);
   const [spy, peers] = await Promise.all([
-    getCloses("SPY", 300).catch(() => undefined),
+    spyCloses,
     proxy !== "SPY" ? getCloses(proxy, 300).catch(() => undefined) : Promise.resolve(undefined),
   ]);
   const score = scoreCompany(company);

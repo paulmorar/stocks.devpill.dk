@@ -34,8 +34,8 @@ export function Delta({ d }: { d?: number | null }) {
   return <span className={`delta num ${d > 0 ? "band-lime" : "band-red"}`}>{d > 0 ? "▲" : "▼"}{Math.abs(d)}</span>;
 }
 
-export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onOpen, order }: {
-  rows: RadarRow[]; startRank?: number; showDelta?: boolean; returnTo?: string; onOpen?: () => void;
+export function RankTable({ rows, startRank = 1, returnTo, onOpen, order }: {
+  rows: RadarRow[]; startRank?: number; returnTo?: string; onOpen?: () => void;
   /**
    * While scores are still arriving: the symbols in a fixed order. Each one not loaded yet keeps a placeholder row of
    * the real height, so rows fill in place instead of pushing each other down. Rank numbers wait until all are in.
@@ -45,6 +45,7 @@ export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onO
   const router = useRouter();
   const { mode } = useMode();
   const watchlist = useWatchlist();
+  const bySymbol = new Map(rows.map((r) => [r.symbol, r]));
   const go = (href: string) => {
     onOpen?.();
     router.push(href);
@@ -65,7 +66,7 @@ export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onO
           </tr>
         </thead>
         <tbody>
-          {(order ? order.map((s) => rows.find((r) => r.symbol === s) ?? s) : rows).map((r, i) => typeof r === "string" ? (
+          {(order ? order.map((s) => bySymbol.get(s) ?? s) : rows).map((r, i) => typeof r === "string" ? (
             // Same cells as a real row, so hidden columns and widths match and nothing reflows when it fills in.
             <tr key={`slot-${r}`} className="rank-placeholder" aria-hidden="true">
               <td className="rank-no" />
@@ -87,7 +88,7 @@ export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onO
                   </Link>
                   {r.scorecard === "financials" && <span className="chip f-outline" title="Financials scorecard">F</span>}
                   {r.capexMode && <span className="chip capex-outline" title="Spending more than 2× depreciation">CAPEX</span>}
-                  {r.flags.length > 0 && <span className="band-red" title={r.flags.join("\n")}>⚑{r.flags.length > 1 ? r.flags.length : ""}</span>}
+                  {r.flags.length > 0 && <FlagMark title={r.flags.join("\n")} count={r.flags.length} />}
                 </div>
                 <div className="company-name" title={r.name} translate="no">{r.name}</div>
                 <div className="mobile-trend"><TrendPill state={r.trend} /></div>
@@ -108,7 +109,7 @@ export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onO
                 {r.scorable ? (
                   <div className="row" style={{ gap: 8, flexWrap: "nowrap", alignItems: "baseline" }}>
                     <span className={`big-score num score-${r.band}`}>{r.score}</span>
-                    {showDelta && <Delta d={r.delta} />}
+                    <Delta d={r.delta} />
                   </div>
                 ) : (
                   <span className="tiny muted">not scored</span>
@@ -116,9 +117,8 @@ export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onO
                 {r.scorable && <HistoryBadge years={r.yearsOfHistory} />}
                 {r.scorable && (
                   <div className="mobile-pillars tiny muted num">
-                    V {r.pillars.value} · G {r.pillars.growth}
-                    <br />
-                    Q {r.pillars.quality} · H {r.pillars.health}
+                    <span>V {r.pillars.value}</span><span>G {r.pillars.growth}</span>
+                    <span>Q {r.pillars.quality}</span><span>H {r.pillars.health}</span>
                   </div>
                 )}
               </td>
@@ -143,7 +143,7 @@ export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onO
               <td className="trend-col">
                 <TrendPill state={r.trend} />
                 <div className="tiny muted num rsline" style={{ marginTop: 3 }}>
-                  RS {r.rs !== undefined ? signedPct(r.rs) : "—"} · Ind {r.ind !== undefined ? signedPct(r.ind) : "—"}
+                  <span>RS {r.rs !== undefined ? signedPct(r.rs) : "—"}</span><span>Ind {r.ind !== undefined ? signedPct(r.ind) : "—"}</span>
                 </div>
               </td>
             </tr>
@@ -158,7 +158,7 @@ export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onO
         <span><i className="sw bg-green" /> 65 to 79</span>
         <span><i className="sw bg-amber" /> 50 to 64</span>
         <span><i className="sw bg-red" /> under 50</span>
-        <span><span className="band-red">⚑</span> red flag caps score</span>
+        <span><span className="band-red flag-mark"><Icon name="flag" size={13} /></span> red flag caps score</span>
         <span><span className="chip f-outline">F</span> financials scorecard</span>
         <span><span className="chip capex-outline">CAPEX</span> spending &gt;2× depreciation</span>
         {rows.some((r) => r.scorable && hasLimitedHistory(r.yearsOfHistory)) && (
@@ -180,5 +180,16 @@ export function RankTable({ rows, startRank = 1, showDelta = true, returnTo, onO
       </p>
       </details>
     </div>
+  );
+}
+
+/** Red flags: the icon, the count when there is more than one, and the count in words for screen readers. */
+export function FlagMark({ title, count }: { title?: string; count: number }) {
+  return (
+    <span className="band-red flag-mark" title={title}>
+      <Icon name="flag" size={13} />
+      {count > 1 && <span aria-hidden="true">{count}</span>}
+      <span className="sr-only">{count === 1 ? "1 red flag" : `${count} red flags`}</span>
+    </span>
   );
 }

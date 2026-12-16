@@ -55,7 +55,7 @@ export default function Home() {
 function ResearchSkeleton() {
   return (
     <div className="stack research-page">
-      <Loading height={104} label="Loading your research…" />
+      <Loading className="sk-heading" label="Loading your research…" />
       <div className="overview-metrics" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton sk-metric" />)}
       </div>
@@ -254,12 +254,12 @@ function Results({ onTitle }: { onTitle: (title: string) => void }) {
     snapshotTab && !snap
       ? snapErr ? "The weekly ranking is unavailable" : "Loading the weekly ranking…"
       : tab === "radar"
-        ? `${radar.length} of ${radarAll.length} scoring 80+ · ${universeLabel}`
+        ? `${radar.length} of ${radarAll.length} scoring 80+ (${universeLabel})`
         : tab === "ranking"
-          ? `${rankingRows.length} of ${universeRows.length} ranked · ${universeLabel}`
+          ? `${rankingRows.length} of ${universeRows.length} ranked (${universeLabel})`
           : tab === "lists" && !selectedList
             ? "No named lists yet"
-            : `${liveRows.length} ${liveRows.length === 1 ? "stock" : "stocks"} · scored live`;
+            : `${liveRows.length} ${liveRows.length === 1 ? "stock" : "stocks"}, scored live`;
 
   if (!urlRead) return <ResearchSkeleton />;
 
@@ -268,7 +268,6 @@ function Results({ onTitle }: { onTitle: (title: string) => void }) {
     <div className="stack research-page">
       <section className="page-heading">
         <div>
-          <div className="eyebrow">Long-term research</div>
           <h1>{title}</h1>
           <p className="muted">{DESCRIPTIONS[tab]}</p>
         </div>
@@ -280,10 +279,10 @@ function Results({ onTitle }: { onTitle: (title: string) => void }) {
 
       {snapshotTab && (
         <dl className="overview-metrics" aria-label={`${universeLabel} summary`}>
-          <div><dt><Icon name="ranking" />Companies ranked</dt><dd>{snap ? universeRows.length : "—"}</dd><dd className="metric-note">{universeLabel}</dd></div>
-          <div><dt><Icon name="radar" />Score 80+</dt><dd className="band-lime">{snap ? radarAll.length : "—"}</dd><dd className="metric-note">On the research radar</dd></div>
-          <div><dt><Icon name="day" />In an uptrend</dt><dd>{snap ? universeRows.filter((r) => r.trend === "Uptrend").length : "—"}</dd><dd className="metric-note">Price trend, not business score</dd></div>
-          <div><dt><Icon name="info" />With red flags</dt><dd className="band-amber">{snap ? universeRows.filter((r) => r.flags.length > 0).length : "—"}</dd><dd className="metric-note">Read the risks behind the score</dd></div>
+          <div><dt>Companies ranked</dt><dd>{snap ? universeRows.length : "—"}</dd><dd className="metric-note">{universeLabel}</dd></div>
+          <div><dt>Score 80+</dt><dd className="band-lime">{snap ? radarAll.length : "—"}</dd><dd className="metric-note">On the research radar</dd></div>
+          <div><dt>In an uptrend</dt><dd>{snap ? universeRows.filter((r) => r.trend === "Uptrend").length : "—"}</dd><dd className="metric-note">Price trend, not business score</dd></div>
+          <div><dt>With red flags</dt><dd className="band-amber">{snap ? universeRows.filter((r) => r.flags.length > 0).length : "—"}</dd><dd className="metric-note">Read the risks behind the score</dd></div>
         </dl>
       )}
 
@@ -306,7 +305,7 @@ function Results({ onTitle }: { onTitle: (title: string) => void }) {
           <div className="meta">
             {snapshotTab && snap?.date && (
               <details className="snapshot-details">
-                <summary>Weekly snapshot · {fmtDate(snap.date)}</summary>
+                <summary>Weekly snapshot: {fmtDate(snap.date)}</summary>
                 <SnapshotAge snap={snap} />
               </details>
             )}
@@ -363,9 +362,9 @@ function Results({ onTitle }: { onTitle: (title: string) => void }) {
             <b>{snap.rows.length ? "None of the imported companies meet the scoring requirements." : "The weekly ranking has no data yet."}</b>{" "}
             {snap.rows.length > 0 && <>A score needs at least 4 annual reports, and funds and REITs get none. </>}
             The scan covers about 515 S&amp;P&nbsp;500 and Nasdaq-100 companies. It runs separately because scanning them all would slow down this page.
-            Run <i>Weekly scan</i> from the repository&apos;s GitHub Actions tab, or run{" "}
+            Run <b>Weekly scan</b> from the repository&apos;s GitHub Actions tab, or run{" "}
             <code>npm run scan</code> locally and commit <code>src/data/snapshots</code>. The scheduled scan runs every Sunday.
-            You can use <i>My portfolio</i>, <i>Watchlist</i>, or <i>Discover</i> while you wait; those tabs fetch scores when you open them.
+            You can use <b>My portfolio</b>, <b>Watchlist</b>, or <b>Discover</b> while you wait; those tabs fetch scores when you open them.
           </div>
         )}
         {snapshotTab && (hasSnapshot || snapLoading) && (
@@ -396,8 +395,8 @@ function Results({ onTitle }: { onTitle: (title: string) => void }) {
               <span className="small muted" role="status">
                 {snapLoading ? "Loading…" : rankingRows.length ? `${currentPage * PAGE + 1}–${Math.min(rankingRows.length, (currentPage + 1) * PAGE)} of ${rankingRows.length}` : "No stocks match these filters."}
               </span>
-              <button className="btn" disabled={snapLoading || currentPage === 0} onClick={() => change("page", String(currentPage), false)}><span aria-hidden="true">←</span> Previous</button>
-              <button className="btn" disabled={snapLoading || (currentPage + 1) * PAGE >= rankingRows.length} onClick={() => change("page", String(currentPage + 2), false)}>Next <span aria-hidden="true">→</span></button>
+              <button className="btn" disabled={snapLoading || currentPage === 0} onClick={() => change("page", String(currentPage), false)}>Previous</button>
+              <button className="btn" disabled={snapLoading || (currentPage + 1) * PAGE >= rankingRows.length} onClick={() => change("page", String(currentPage + 2), false)}>Next</button>
             </div>
             {snapLoading ? <RankTable rows={[]} order={LOADING_SLOTS} /> : rankingRows.length > 0 ? <RankTable rows={rankingRows.slice(currentPage * PAGE, (currentPage + 1) * PAGE)} startRank={currentPage * PAGE + 1} returnTo={returnTo} onOpen={rememberPosition} /> : (
               <EmptyState title="No companies match these filters">
@@ -468,7 +467,7 @@ function Results({ onTitle }: { onTitle: (title: string) => void }) {
             <b>Worth a look:</b>{" "}
             {holdingsWarn.map((r, i) => (
               <span key={r.symbol}>
-                {i > 0 && " · "}
+                {i > 0 && "; "}
                 <Link href={stockHref(r.symbol, returnTo)} onNavigate={rememberPosition} translate="no">{r.symbol}</Link>{" "}
                 {[r.trend === "Downtrend" ? "downtrend" : "", r.flags.length ? `${r.flags.length} red flag${r.flags.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ")}
               </span>
@@ -509,7 +508,7 @@ function Results({ onTitle }: { onTitle: (title: string) => void }) {
           <EmptyState title="Start your research shortlist" icon="watchlist">
             <p>Save companies you want to understand better. You can add them from search or from any ranking row.</p>
             <button className="btn primary" onClick={() => document.getElementById("stock-search")?.focus()}><Icon name="search" size={17} /> Add a company</button>
-            <button className="btn" onClick={() => pickTab("ranking")}>Explore the ranking <Icon name="arrow" size={17} /></button>
+            <button className="btn" onClick={() => pickTab("ranking")}>Explore the ranking</button>
           </EmptyState>
         )}
         {(tab === "portfolio" || tab === "watchlist" || tab === "lists") && meta && !meta.demo && (
@@ -534,7 +533,7 @@ function Results({ onTitle }: { onTitle: (title: string) => void }) {
         </Only>
         <Only mode="expert">
           <p className="muted small">
-            The fundamentals score runs from 0 to 100: Value 25 · Growth 25 · Quality 30 · Health 20. Checks award partial credit, compare valuation
+            The fundamentals score runs from 0 to 100: Value 25, Growth 25, Quality 30 and Health 20. Checks award partial credit, compare valuation
             with the company&apos;s own history, and include TTM data in growth trends. Red flags cap scores at 59 or 39; F and CAPEX rules apply where relevant.
             Price trend stays separate, using the 200-DMA, 12-1 RS, and industry-peer momentum. Weekly scans show changes since the previous snapshot.
           </p>

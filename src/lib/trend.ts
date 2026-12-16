@@ -145,7 +145,7 @@ export function explainTrend(state: TrendState): Explain {
     case "Recovering":
       return {
         expert: "Back above the 200-day after spending most of the last 6 months below it.",
-        simple: "The price was in a slump for most of the past half-year and has just climbed back above its long-run average. Could be the start of a turnaround — or a false start.",
+        simple: "The price was in a slump for most of the past half-year and has just climbed back above its long-run average. Could be the start of a turnaround, or a false start.",
       };
     case "Mixed":
       return {
@@ -171,8 +171,8 @@ export function quadrant(score: number, state: TrendState): Explain & { title: s
   const up = state === "Uptrend" || state === "Recovering";
   const down = state === "Downtrend" || state === "Weakening";
   if (high && up) return { title: "Strong business, and the market agrees", expert: "Ask: how much of the good news is already in the price?", simple: "Everyone already likes it. The question is whether you're late to the party and paying too much." };
-  if (high && down) return { title: "Strong business the market is selling", expert: "Ask: is it cheap for a reason — or has the market overreacted?", simple: "Good company, falling price. Either people know something bad that isn't in the numbers yet, or this is a sale. Find out which." };
-  if (!high && up) return { title: "Weaker fundamentals, but the stock is rising", expert: "Ask: what does the market see that the numbers don't show yet?", simple: "The numbers are so-so, but people are buying. Maybe a turnaround is coming — or it's hype." };
+  if (high && down) return { title: "Strong business the market is selling", expert: "Ask: is it cheap for a reason, or has the market overreacted?", simple: "Good company, falling price. Either people know something bad that isn't in the numbers yet, or this is a sale. Find out which." };
+  if (!high && up) return { title: "Weaker fundamentals, but the stock is rising", expert: "Ask: what does the market see that the numbers don't show yet?", simple: "The numbers are so-so, but people are buying. Maybe a turnaround is coming, or it's hype." };
   if (!high && down) return { title: "Weak fundamentals and a falling price", expert: "Ask: what would have to change for either to improve?", simple: "Both the business and the price look weak. Usually one to avoid unless you know exactly what will turn it around." };
   return { title: "Mixed signals", expert: "Trend is indecisive; let the fundamentals lead and watch for a resolution.", simple: "The price isn't clearly going up or down. Focus on whether it's a good business." };
 }

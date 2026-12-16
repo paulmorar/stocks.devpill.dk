@@ -11,6 +11,7 @@ const paths = {
   arrow: "M5 12h14 M13 6l6 6-6 6",
   info: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 11v6 M12 7h.01",
   shield: "M12 3l8 3v6c0 4-5 8-8 9-3-1-8-5-8-9V6z M8 12l3 3 5-6",
+  flag: "M5 21V4 M5 4h11l-2 4 2 4H5",
 } as const;
 
 export type IconName = keyof typeof paths;

@@ -107,7 +107,7 @@ export function financialChecks(c: CompanyData, m: Metrics): CheckDef[] {
         return {
           score: scale(g.g, 0, 0.1),
           display: `${signedPct(g.g, 1)}/yr`,
-          expert: `Tangible book per share compounded ${signedPct(g.g, 1)} a year over ${g.span} years — the core value-creation metric for a balance-sheet business.`,
+          expert: `Tangible book per share compounded ${signedPct(g.g, 1)} a year over ${g.span} years: the core value-creation metric for a balance-sheet business.`,
           simple: `How fast is the "net worth per share" growing? About ${pct(Math.abs(g.g), 0)} a year ${g.g >= 0 ? "up" : "down"}.`,
         };
       },
@@ -196,7 +196,7 @@ export function financialChecks(c: CompanyData, m: Metrics): CheckDef[] {
         const v = bal.equity / bal.totalAssets;
         return {
           score: scale(v, 0.05, 0.12), display: pct(v),
-          expert: `Equity is ${pct(v)} of total assets — the loss-absorbing cushion (a rough leverage proxy, not regulatory capital).`,
+          expert: `Equity is ${pct(v)} of total assets: the loss-absorbing cushion (a rough leverage proxy, not regulatory capital).`,
           simple: `If ${name}'s assets lost ${pct(v, 0)} of their value, the owners' money would be wiped out. A bigger cushion is safer.`,
         };
       },

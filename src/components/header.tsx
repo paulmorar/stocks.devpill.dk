@@ -189,16 +189,19 @@ function SearchBox() {
   );
 }
 
+const tabOf = (params: URLSearchParams) => RESEARCH_TABS.find((t) => t.id === params.get("tab"))?.id ?? "radar";
+
 function ResearchNavigation() {
   const path = usePathname();
   const params = useSearchParams();
-  const from = path.startsWith("/stock") ? new URLSearchParams(resultsReturnTo(params.get("from")).split("?")[1]) : params;
-  const tab = RESEARCH_TABS.find((t) => t.id === from.get("tab"))?.id ?? "radar";
-  return <ResearchLinks active={path === "/" || path.startsWith("/stock") ? tab : undefined} />;
+  if (!path.startsWith("/stock")) return <ResearchLinks active={path === "/" ? tabOf(params) : undefined} />;
+  // A stock page sits in the view it was opened from, as part of it, not as that page; one opened from search sits in none.
+  const from = params.get("from");
+  return <ResearchLinks active={from === null ? undefined : tabOf(new URLSearchParams(resultsReturnTo(from).split("?")[1]))} current="true" />;
 }
 
 /** The research links; also the loading fallback (no active link yet), so the sidebar has its final height at once. */
-function ResearchLinks({ active }: { active?: string }) {
+function ResearchLinks({ active, current = "page" }: { active?: string; current?: "page" | "true" }) {
   return (
     <nav aria-label="Research navigation">
       {[
@@ -209,7 +212,7 @@ function ResearchLinks({ active }: { active?: string }) {
           <div className="nav-label">{group.label}</div>
           {group.tabs.map((t) => (
             <Link key={t.id} href={`/?tab=${t.id}`} className={active === t.id ? "active" : ""}
-              aria-current={active === t.id ? "page" : undefined}>
+              aria-current={active === t.id ? current : undefined}>
               <Icon name={t.id} /><span>{t.label}</span>
             </Link>
           ))}
@@ -220,7 +223,7 @@ function ResearchLinks({ active }: { active?: string }) {
 }
 
 function Brand() {
-  return <><span className="brand-mark"><Icon name="day" size={22} /></span><span><span translate="no">Stock Scout</span><span className="brand-sub">Research workspace</span></span></>;
+  return <><span className="brand-mark"><Icon name="day" size={22} /></span><span translate="no">Stock Scout</span></>;
 }
 
 const NAV = [
@@ -245,8 +248,33 @@ export function MobileNav() {
   );
 }
 
+/**
+ * Chrome leaves a sideways scroller where it is when keyboard focus lands on a child that is already partly in view,
+ * so a focused tab, section link or table header could stay almost hidden. Scroll the scroller, not the page.
+ */
+function useRevealFocusInScrollers() {
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      if (!(e.target instanceof Element) || !e.target.matches(":focus-visible")) return;
+      const scroller = e.target.closest<HTMLElement>(".scroll-x, .section-nav, .mobile-research-tabs");
+      if (!scroller) return;
+      const r = e.target.getBoundingClientRect();
+      const cs = getComputedStyle(scroller);
+      const start = scroller.getBoundingClientRect().left + scroller.clientLeft;
+      // The scanner keeps room for its pinned first column in scroll-padding-left.
+      const left = start + (parseFloat(cs.scrollPaddingLeft) || 0);
+      const right = start + scroller.clientWidth - (parseFloat(cs.scrollPaddingRight) || 0);
+      if (r.left < left) scroller.scrollLeft -= left - r.left;
+      else if (r.right > right) scroller.scrollLeft += r.right - right;
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => document.removeEventListener("focusin", onFocus);
+  }, []);
+}
+
 export function Header({ authOn = false }: { authOn?: boolean }) {
   const path = usePathname();
+  useRevealFocusInScrollers();
   if (path === "/login") {
     return (
       <header className="header">

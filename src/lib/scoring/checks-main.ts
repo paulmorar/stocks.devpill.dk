@@ -77,7 +77,7 @@ export function mainChecks(c: CompanyData, m: Metrics): CheckDef[] {
           score: scale(d, -0.05, 0.15),
           display: signedPct(d),
           expert: `Consensus next-12-month EPS of ${fx(f, 2)} vs trailing ${fx(t, 2)}: ${signedPct(d, 1)}. Estimates can be wrong and are revised often.`,
-          simple: `Analysts guess ${name} will earn ${d >= 0 ? `${pct(d, 0)} more` : `${pct(-d, 0)} less`} over the next year than it did over the last one. ${d >= 0.05 ? "That's a good sign — if they're right." : "That's not much of a tailwind."}`,
+          simple: `Analysts guess ${name} will earn ${d >= 0 ? `${pct(d, 0)} more` : `${pct(-d, 0)} less`} over the next year than it did over the last one. ${d >= 0.05 ? "That's a good sign, if they're right." : "That's not much of a tailwind."}`,
         };
       },
     },
@@ -123,7 +123,7 @@ export function mainChecks(c: CompanyData, m: Metrics): CheckDef[] {
         return {
           score: scale(g.g, 0, 0.15),
           display: `${signedPct(g.g, 1)}/yr`,
-          expert: `Long-run revenue CAGR of ${signedPct(g.g, 1)} over ${g.span} years — the through-cycle track record.`,
+          expert: `Long-run revenue CAGR of ${signedPct(g.g, 1)} over ${g.span} years: the through-cycle track record.`,
           simple: `Looking back about ${g.span} years, sales grew ${pct(g.g, 0)} a year. A long record matters because a few good years can be luck.`,
         };
       },
@@ -304,7 +304,7 @@ export function mainChecks(c: CompanyData, m: Metrics): CheckDef[] {
           score: scale(cov, 2, 15),
           display: `${fx(cov, 1)}×`,
           expert: `Operating profit covers interest ${fx(cov, 1)}×. Below 2× is a red flag.`,
-          simple: `${name}'s yearly operating profit could pay its yearly interest bill about ${fx(Math.max(cov, 0), 0)} times over. ${cov >= 8 ? "Very safe." : cov >= 3 ? "OK." : "That's tight — a bad year could hurt."}`,
+          simple: `${name}'s yearly operating profit could pay its yearly interest bill about ${fx(Math.max(cov, 0), 0)} times over. ${cov >= 8 ? "Very safe." : cov >= 3 ? "OK." : "That's tight: a bad year could hurt."}`,
         };
       },
     },

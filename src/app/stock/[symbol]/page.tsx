@@ -26,10 +26,12 @@ export default function StockPage({ params }: { params: Promise<{ symbol: string
 }
 
 /** The report's first screen at its usual size, so the page doesn't jump when the report arrives. */
-function StockSkeleton({ symbol }: { symbol?: string }) {
+function StockSkeleton({ symbol, returnTo }: { symbol?: string; returnTo?: string }) {
   return (
     <div className="stack stock-report">
-      <div className="skeleton" style={{ height: 20, width: 140 }} aria-hidden="true" />
+      {returnTo
+        ? <Link href={returnTo} scroll={false} className="back-results">Back to results</Link>
+        : <div className="back-results" aria-hidden="true"><span className="skeleton" style={{ height: 14, width: 110 }} /></div>}
       <Loading className="sk-stock-heading" label={symbol ? `Loading ${symbol}…` : "Loading the report…"} />
       <div className="skeleton" style={{ height: 51 }} aria-hidden="true" />
       <div className="stock-overview" aria-hidden="true">
@@ -72,13 +74,13 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
   if (err && !r) {
     return (
       <div className="stack stock-report">
-        <Link href={returnTo} scroll={false} className="back-results"><span aria-hidden="true">←</span> Back to results</Link>
+        <Link href={returnTo} scroll={false} className="back-results">Back to results</Link>
         <h1 translate="no">{symbol}</h1>
         <ErrorState title={`Couldn't load ${symbol} right now.`} detail={err} onRetry={() => setAttempt((n) => n + 1)} />
       </div>
     );
   }
-  if (!r) return <StockSkeleton symbol={symbol} />;
+  if (!r) return <StockSkeleton symbol={symbol} returnTo={returnTo} />;
 
   const weekly = snap?.rows.find((x) => x.symbol === symbol);
   const lastWeek = weekly && typeof weekly.delta === "number" ? weekly.score - weekly.delta : undefined;
@@ -91,12 +93,12 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
 
   return (
     <div className="stack stock-report">
-      <Link href={returnTo} scroll={false} className="back-results"><span aria-hidden="true">←</span> Back to results</Link>
+      <Link href={returnTo} scroll={false} className="back-results">Back to results</Link>
       <section className="stock-heading" id="overview">
         <div>
-          <div className="eyebrow" translate="no">{r.profile.symbol} <span translate="yes">Company research</span></div>
+          <div className="stock-ticker" translate="no">{r.profile.symbol}</div>
           <h1 translate="no">{r.profile.name}</h1>
-          <p className="muted small">{[r.profile.sector, r.profile.industry].filter(Boolean).join(" · ")}</p>
+          <p className="muted small">{[r.profile.sector, r.profile.industry].filter(Boolean).join(": ")}</p>
           <div className="row stock-quote">
             <span className="num quote-price">
               {fmtPrice(m.price)}&nbsp;{quoted}
@@ -122,7 +124,7 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
             <StableLabel current={pf.saving(symbol) ? "Saving…" : pf.has(symbol) ? "✓ In portfolio" : "+ Portfolio"} all={["+ Portfolio", "✓ In portfolio", "Saving…"]} />
           </button>
           <AddToLists symbol={symbol} />
-          <Link className="btn" href={`/day?symbol=${encodeURIComponent(symbol)}`}>Day-trading view <Icon name="arrow" size={16} /></Link>
+          <Link className="btn" href={`/day?symbol=${encodeURIComponent(symbol)}`}>Day-trading view</Link>
         </div>
       </section>
 
@@ -136,7 +138,6 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
 
       <section className="stock-overview">
         <div className="panel business-panel">
-          <div className="eyebrow">The business</div>
           <div className="business-score">
             {s.scorable ? (
               <div style={{ textAlign: "center" }}>
@@ -153,11 +154,11 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
               <h2>{s.scorable ? (mode === "expert" ? "Business score" : "How good is the business?") : "Not scored"}</h2>
               <Explain e={r.summary} />
               <div className="score-context small muted">
-                <div>Data retrieved {r.fetchedAt ? formatTimestamp(r.fetchedAt) : "at an unknown time"}.</div>
+                <div>Data retrieved {r.fetchedAt ? formatTimestamp(r.fetchedAt) : "at an unknown time"}</div>
                 {weekly?.scorable && s.scorable && (
                   <div>
-                    Weekly ranking: <b>{weekly.score}/100</b> on {fmtDate(snap?.date)}.
-                    {weekly.score !== s.total && <> This page scores <b>{s.total}/100</b>; newer data or scoring changes can explain the difference.</>}
+                    Weekly ranking: <b>{weekly.score}/100</b> on {fmtDate(snap?.date)}
+                    {weekly.score !== s.total && <>. This page scores <b>{s.total}/100</b>; newer data or scoring changes can explain the difference.</>}
                   </div>
                 )}
                 <a href="#sources">Check dates and sources</a>
@@ -166,7 +167,6 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
           </div>
         </div>
         <div className="panel price-panel">
-          <div className="eyebrow">The market</div>
           <div className="row between" style={{ alignItems: "flex-start" }}>
             <div>
               <h2>{mode === "expert" ? "Trend" : "What is the price doing?"}</h2>
@@ -226,10 +226,10 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
 
       {ref && s.scorable && (
         <details className="panel small">
-          <summary>Compare with The Traveling Trader's model</summary>
+          <summary>Compare with The Traveling Trader’s model</summary>
           <div className="row between">
             <h2 className="panel-title">{mode === "expert" ? "vs The Traveling Trader" : "What another trader's model says"}</h2>
-            <span className="tiny faint">TTT published {new Date(`${TTT_REFERENCE_DATE}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · {ref.list === "radar" ? "On the Radar" : "Portfolio holdings"}</span>
+            <span className="tiny faint">TTT published {fmtDate(TTT_REFERENCE_DATE)} ({ref.list === "radar" ? "On the Radar" : "portfolio holdings"})</span>
           </div>
           <div className="scroll-x">
             <table style={{ marginTop: 6 }}>
@@ -309,7 +309,7 @@ function StockDetail({ params }: { params: Promise<{ symbol: string }> }) {
         </section>
       )}
 
-      <InteractiveChart symbol={r.profile.symbol} />
+      <InteractiveChart key={r.profile.symbol} symbol={r.profile.symbol} />
 
       <section id="news"><StockNews symbol={r.profile.symbol} /></section>
 
@@ -365,7 +365,7 @@ function FinancialTable({ r }: { r: LongTermReport }) {
   ];
   return (
     <div className="scroll-x" style={{ marginTop: 10 }}>
-      <table>
+      <table className="fin-table">
         <thead>
           <tr>
             <th>Fiscal year</th>

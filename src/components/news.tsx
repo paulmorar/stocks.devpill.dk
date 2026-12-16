@@ -35,7 +35,7 @@ export function NewsView({ result, subject, showSymbols = false, now = Date.now(
                   <time dateTime={n.publishedAt} title={formatTimestamp(n.publishedAt)}>{formatAge(Math.max(0, now - Date.parse(n.publishedAt)))}</time>
                 </>
               )}
-              {showSymbols && <> · <span className="num">{n.symbols.join(", ")}</span></>}
+              {showSymbols && <> (<span className="num">{n.symbols.join(", ")}</span>)</>}
             </div>
           </li>
         ))}

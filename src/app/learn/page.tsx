@@ -8,7 +8,7 @@ const PILLARS = [
   {
     name: "Value", pts: 25,
     simple: "Is the price fair? The score compares it with the company's past valuations. It also looks at expected growth and how much cash the business generates for the price you pay.",
-    expert: "P/E vs own median over up to 5 available fiscal years · PEG · forward vs trailing EPS · FCF yield.",
+    expert: "P/E vs own median over up to 5 available fiscal years, PEG, forward vs trailing EPS and FCF yield.",
   },
   {
     name: "Growth", pts: 25,
@@ -18,12 +18,12 @@ const PILLARS = [
   {
     name: "Quality", pts: 30,
     simple: "Does the business earn strong returns on the money invested? The score checks how steady its profit margins are and how much of its reported profit turns into cash.",
-    expert: "ROIC · operating-margin stability (σ and slope) · cash conversion · ROIC durability.",
+    expert: "ROIC, operating-margin stability (σ and slope), cash conversion and ROIC durability.",
   },
   {
     name: "Financial Health", pts: 20,
     simple: "Can the company meet its financial commitments? The score checks debt, interest payments, new share issues, and whether the business regularly has cash left over.",
-    expert: "Net debt/EBITDA (debt/equity when EBITDA isn't positive) · share-count CAGR · interest coverage · years of positive FCF.",
+    expert: "Net debt/EBITDA (debt/equity when EBITDA isn't positive), share-count CAGR, interest coverage and years of positive FCF.",
   },
 ];
 
@@ -101,10 +101,10 @@ export default function Learn() {
             : "The score describes the business. The trend describes its share price. A company can score well while its price falls. Read both before drawing a conclusion."}
         </p>
         <div className="grid two small">
-          <div className="setup long"><b>Good score + rising price</b><br />{mode === "expert" ? "How much good news is priced in?" : "Does the higher price already reflect the good news?"}</div>
-          <div className="setup caution"><b>Good score + falling price</b><br />{mode === "expert" ? "Cheap for a reason, or overreaction?" : "Is the stock cheaper, or is there a problem the score misses?"}</div>
-          <div className="setup caution"><b>Weak score + rising price</b><br />{mode === "expert" ? "What does the market see that the numbers don't?" : "Turnaround coming, or just hype?"}</div>
-          <div className="setup short"><b>Weak score + falling price</b><br />{mode === "expert" ? "What would have to change?" : "Usually one to avoid."}</div>
+          <div className="setup long"><b className="setup-title">Good score + rising price</b><br />{mode === "expert" ? "How much good news is priced in?" : "Does the higher price already reflect the good news?"}</div>
+          <div className="setup caution"><b className="setup-title">Good score + falling price</b><br />{mode === "expert" ? "Cheap for a reason, or overreaction?" : "Is the stock cheaper, or is there a problem the score misses?"}</div>
+          <div className="setup caution"><b className="setup-title">Weak score + rising price</b><br />{mode === "expert" ? "What does the market see that the numbers don't?" : "Turnaround coming, or just hype?"}</div>
+          <div className="setup short"><b className="setup-title">Weak score + falling price</b><br />{mode === "expert" ? "What would have to change?" : "Usually one to avoid."}</div>
         </div>
       </section>
 
@@ -117,7 +117,7 @@ export default function Learn() {
         </p>
         <Only mode="beginner">
           <ul className="small muted" style={{ paddingLeft: 18, marginBottom: 0 }}>
-            <li>Decide where you&apos;ll get out <i>before</i> you get in.</li>
+            <li>Decide where you&apos;ll get out <b>before</b> you get in.</li>
             <li>Risk a small, fixed slice of your money per trade (many use 1%).</li>
             <li>Practice with pretend money first. Most brokers have a paper-trading mode.</li>
             <li>A great long-term company can be a terrible day trade, and the other way round.</li>

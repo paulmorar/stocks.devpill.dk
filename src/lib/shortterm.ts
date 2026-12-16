@@ -155,7 +155,7 @@ export function analyzeShortTerm(symbol: string, daily: DailyBar[], intraday: In
       tone: Math.abs(gapPct) >= 0.03 ? "warn" : "neutral",
       explain: {
         expert: `Opened ${signedPct(gapPct, 1)} vs prior close ${fx(prevClose, 2)}. Gaps ≥3% on news tend to bring volume and volatility.`,
-        simple: `Overnight, the price jumped ${gapPct >= 0 ? "up" : "down"} ${pct(Math.abs(gapPct), 1)} before trading even started — usually because of news.`,
+        simple: `Overnight, the price jumped ${gapPct >= 0 ? "up" : "down"} ${pct(Math.abs(gapPct), 1)} before trading even started, usually because of news.`,
       },
     });
   }
@@ -168,7 +168,7 @@ export function analyzeShortTerm(symbol: string, daily: DailyBar[], intraday: In
       id: "rvol", label: "Relative volume", display: `${fx(rvol, 1)}×`, tone: rvol >= 2 ? "good" : rvol < 0.7 ? "bad" : "neutral",
       explain: {
         expert: `Volume so far is ${fx(rvol, 1)}× the 20-day average pace for this point in the session. RVOL ≥2 means it's "in play".`,
-        simple: `${fx(rvol, 1)} times more people are trading it than on a normal day by this time. Busy stocks move more — both ways.`,
+        simple: `${fx(rvol, 1)} times more people are trading it than on a normal day by this time. Busy stocks move more, both ways.`,
       },
     });
   }
@@ -186,7 +186,7 @@ export function analyzeShortTerm(symbol: string, daily: DailyBar[], intraday: In
     indicators.push({
       id: "rsi", label: "RSI (14-day)", display: fx(r, 0), tone: r >= 70 ? "warn" : r <= 30 ? "warn" : "neutral",
       explain: {
-        expert: `Daily RSI ${fx(r, 0)}. >70 overbought, <30 oversold — in strong trends these readings can persist.`,
+        expert: `Daily RSI ${fx(r, 0)}. >70 overbought, <30 oversold; in strong trends these readings can persist.`,
         simple: `A 0–100 gauge of how hard it's been pushed lately. ${r >= 70 ? "Above 70: it's run up a lot, could be due a breather." : r <= 30 ? "Below 30: it's been beaten down, could bounce." : "In the normal range."}`,
       },
     });
@@ -196,7 +196,7 @@ export function analyzeShortTerm(symbol: string, daily: DailyBar[], intraday: In
       id: "atr", label: "ATR (14-day)", display: `${fx(a, 2)} (${pct(a / last, 1)})`, tone: "neutral",
       explain: {
         expert: `Average true range ${fx(a, 2)}, ${pct(a / last, 1)} of price. Use it to size stops and positions.`,
-        simple: `On a typical day this stock moves about ${pct(a / last, 1)} (≈${fx(a, 2)} per share). That's the normal "wiggle" — a stop closer than that gets hit by noise.`,
+        simple: `On a typical day this stock moves about ${pct(a / last, 1)} (≈${fx(a, 2)} per share). That's the normal "wiggle": a stop closer than that gets hit by noise.`,
       },
     });
   }
@@ -223,7 +223,7 @@ export function analyzeShortTerm(symbol: string, daily: DailyBar[], intraday: In
       ...risk(last, stop < last ? stop : vwap),
       explain: {
         expert: `Gapped ${signedPct(gapPct, 1)} on ${fx(rvol, 1)}× RVOL and holding above VWAP. Classic continuation; invalidated on a VWAP loss.`,
-        simple: "It jumped at the open on lots of trading and is holding the gain. Traders bet it keeps going — but if it drops below today's average price, the idea is wrong.",
+        simple: "It jumped at the open on lots of trading and is holding the gain. Traders bet it keeps going. If it drops below today's average price, the idea is wrong.",
       },
     });
   }
@@ -231,8 +231,8 @@ export function analyzeShortTerm(symbol: string, daily: DailyBar[], intraday: In
     setups.push({
       id: "gap_fade", label: "Gap fading", bias: "caution", strength: Math.min(1, (vwap - last) / vwap / 0.02),
       explain: {
-        expert: "Gap up that has lost VWAP — sellers are absorbing the gap. Late longs are trapped; gap-fill risk.",
-        simple: "It jumped at the open but has since slipped below today's average price. The early excitement is fading — buying now is risky.",
+        expert: "Gap up that has lost VWAP: sellers are absorbing the gap. Late longs are trapped; gap-fill risk.",
+        simple: "It jumped at the open but has since slipped below today's average price. The early excitement is fading, so buying now is risky.",
       },
     });
   }
@@ -252,7 +252,7 @@ export function analyzeShortTerm(symbol: string, daily: DailyBar[], intraday: In
       ...risk(last, (orHigh + orLow) / 2),
       explain: {
         expert: `Broke the 30-minute opening range high (${fx(orHigh, 2)}) on above-average volume. Stop at the range midpoint.`,
-        simple: "In the first half-hour it set a high and low. It has now broken above that high with heavy trading — a common sign of a strong day.",
+        simple: "In the first half-hour it set a high and low. It has now broken above that high with heavy trading, a common sign of a strong day.",
       },
     });
   }
@@ -262,7 +262,7 @@ export function analyzeShortTerm(symbol: string, daily: DailyBar[], intraday: In
       ...risk(last, last - a),
       explain: {
         expert: `Trading above the prior 20-session high (${fx(high20, 2)}). Swing setup; 1-ATR stop.`,
-        simple: "It's at its highest price in about a month. Breakouts can run for days — or fail quickly, so use a stop.",
+        simple: "It's at its highest price in about a month. Breakouts can run for days or fail quickly, so use a stop.",
       },
     });
   }
@@ -272,7 +272,7 @@ export function analyzeShortTerm(symbol: string, daily: DailyBar[], intraday: In
       ...(isNum(a) ? risk(last, last - a) : {}),
       explain: {
         expert: `RSI ${fx(r, 0)} with a green session${isNum(vwap) ? " above VWAP" : ""}. Counter-trend: smaller size, quick targets.`,
-        simple: "It's been beaten down hard and is bouncing today. Bounces in a falling stock are often short — this is a fast in-and-out trade, not an investment.",
+        simple: "It's been beaten down hard and is bouncing today. Bounces in a falling stock are often short: this is a fast in-and-out trade, not an investment.",
       },
     });
   }
