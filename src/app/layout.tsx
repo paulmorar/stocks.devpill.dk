@@ -5,6 +5,7 @@ import { Header, MobileNav } from "@/components/header";
 import { ListsProvider } from "@/components/lists";
 import { ModeProvider } from "@/components/mode";
 import { authMode } from "@/lib/auth/session";
+import { MODE_SCRIPT } from "@/lib/mode";
 
 export const metadata: Metadata = {
   // No title of its own: the research and day-trading pages render a <title> from what they show (tab, list,
@@ -18,8 +19,10 @@ export const viewport: Viewport = { themeColor: "#0c1018", width: "device-width"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // MODE_SCRIPT marks <html> before React hydrates, so its attributes differ from the server's on purpose.
+    <html lang="en" suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: MODE_SCRIPT }} />
         <ModeProvider>
           <ListsProvider>
             <Header authOn={authMode() === "on"} />

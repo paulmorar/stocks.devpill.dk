@@ -49,11 +49,6 @@ export function InteractiveChart({ symbol }: { symbol: string }) {
       if (saved !== null) setStudies(readStudies(JSON.parse(saved)));
     } catch {}
   }, []);
-  useEffect(() => {
-    setOpen(false);
-    setFailed(false);
-  }, [symbol]);
-
   const toggle = (id: string) => {
     const next = readStudies(studies.includes(id) ? studies.filter((s) => s !== id) : [...studies, id]);
     setStudies(next);

@@ -59,10 +59,22 @@ Offline / UI work: `DEMO_MODE=1 npm run dev` serves six fictional companies, eac
 - **No layout shift.** Loading placeholders have the size of what replaces them: measured `.sk-*` heights and
   placeholder rows in `globals.css`, `StableLabel` for buttons whose label changes, and `Updating`, which always keeps
   its space. Check a change with a slow network and the cache disabled before you ship it.
+- **Explanation level.** The Beginner / Expert choice is kept in localStorage (`scout:mode`). For an Expert reader, an
+  inline script in the root layout (`MODE_SCRIPT` in `src/lib/mode.ts`) marks `<html data-mode="expert">` before the
+  first paint, and CSS hides the main column and the switch until React shows the Expert text (after 3 s without
+  scripts, the page shows anyway). Don't read cookies in the root layout: every route would then render on request,
+  and each link would wait for the server.
+- **Filters and charts.** The ranking filter keeps its own text and writes the address after a 250 ms pause, so fast
+  typing keeps every character; Reset, Back and other address changes still update the box. `LineChart` draws the
+  lines in SVG and the axis labels as page text (11 px), so the labels keep their size at every width.
+- **Design checks.** The first lines of `globals.css` hold the Hallmark check stamp and the reasons for its waivers.
+  Keep them when you edit the file; the Hallmark sweep reads them from there.
 - **Accessibility and formatting.** Keep a real link in any clickable row and use `rowLink` for the row itself, so
   Cmd/Ctrl-click and middle-click open a tab. Mark tickers, company names and the brand `translate="no"`. Show
   failures with `ErrorState` and a retry. Format numbers and dates with `fmtPrice`, `money` and `fmtDate`
-  (`src/lib/util.ts`), not `toFixed` or raw ISO strings.
+  (`src/lib/util.ts`), not `toFixed` or raw ISO strings. Sideways scrollers use `.scroll-x`, `.section-nav` or
+  `.mobile-research-tabs`: `Header` scrolls them so a keyboard-focused child is fully visible, which Chrome doesn't do
+  when the child is already partly in view. Add a new scroller's class there.
 
 ```bash
 npm test          # scoring, currencies, trend, splits, merging, snapshots, ranking filters, SEC filings, data freshness, browser cache, search, saved lists, news, chart symbols, day-trading signals, auth

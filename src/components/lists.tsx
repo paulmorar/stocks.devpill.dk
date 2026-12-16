@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { fetchJson } from "@/lib/client";
 import {
   applyOp, countSymbols, DEFAULT_WATCHLIST, defaultDoc, exportFile, type ListOp, type ListsDoc, MAX_NAME, normalizeDoc,
@@ -106,7 +106,7 @@ const Ctx = createContext<ListsApi>({
   removeAll: async () => false,
 });
 
-export const useLists = () => useContext(Ctx);
+export const useLists = () => use(Ctx);
 
 export function ListsProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<ListsStatus>({ mode: "loading" });
@@ -234,7 +234,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={value}>
+    <Ctx value={value}>
       {children}
       {error && (
         <div className="toast" role="alert">
@@ -242,7 +242,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
           <button className="linkish" onClick={() => setError(undefined)}>Dismiss</button>
         </div>
       )}
-    </Ctx.Provider>
+    </Ctx>
   );
 }
 
@@ -293,7 +293,7 @@ export function AddToLists({ symbol }: { symbol: string }) {
           setOpen((o) => !o);
         }}
       >
-        Lists{count ? ` · ${count}` : ""} ▾
+        Lists{count ? ` (${count})` : ""} <span aria-hidden="true">▾</span>
       </button>
       {open && (
         <div className={fromLeft ? "menu from-left" : "menu"} id={id} role="group" aria-label={`Named lists for ${symbol}`}>
@@ -346,7 +346,7 @@ export function NamedLists({ selected, onSelect }: { selected?: SavedList; onSel
           <div className="tabs" role="group" aria-label="Named lists">
             {named.map((x) => (
               <button key={x.id} className={selected?.id === x.id ? "on" : ""} aria-pressed={selected?.id === x.id} onClick={() => onSelect(x.id)}>
-                {x.name} · {x.symbols.length}
+                {x.name} <span className="faint num">{x.symbols.length}</span>
               </button>
             ))}
           </div>

@@ -16,7 +16,7 @@ function Report({ label, pair, list, note }: { label: string; pair: FilingPair; 
         {pair.latest ? (
           <>
             <a href={pair.latest.url} {...ext}>Form {pair.latest.form}, filed {fmtDate(pair.latest.filed)}</a>
-            {pair.latest.period && <span className="muted"> · period ending {fmtDate(pair.latest.period)}</span>}
+            {pair.latest.period && <span className="muted">, period ending {fmtDate(pair.latest.period)}</span>}
           </>
         ) : (
           <span className="muted">{note ?? "None in EDGAR's recent filings."}</span>
@@ -25,7 +25,7 @@ function Report({ label, pair, list, note }: { label: string; pair: FilingPair; 
           <div>
             <span className="chip">Amendment</span>{" "}
             <a href={pair.amendment.url} {...ext}>Form {pair.amendment.form}, filed {fmtDate(pair.amendment.filed)}</a>
-            <span className="muted"> · read it together with the original report.</span>
+            <span className="muted">. Read it together with the original report.</span>
           </div>
         )}
         <div className="tiny"><a href={list} {...ext}>Earlier {label.toLowerCase()}s on EDGAR</a></div>
@@ -37,7 +37,7 @@ function Report({ label, pair, list, note }: { label: string; pair: FilingPair; 
 function Links({ links, prefix }: { links: FilingLinks; prefix: string }) {
   return (
     <p style={{ margin: 0 }}>
-      {prefix} <a href={links.annual} {...ext}>annual reports</a> · <a href={links.quarterly} {...ext}>quarterly reports</a> ·{" "}
+      {prefix} <a href={links.annual} {...ext}>annual reports</a>, <a href={links.quarterly} {...ext}>quarterly reports</a>,{" "}
       <a href={links.all} {...ext}>all filings</a>
     </p>
   );

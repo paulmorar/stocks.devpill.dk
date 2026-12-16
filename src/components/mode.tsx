@@ -1,34 +1,45 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { MODE_KEY, type Mode, parseMode } from "@/lib/mode";
 import type { Explain as ExplainT } from "@/lib/scoring/types";
 
 /**
  * Expert / Beginner mode. Every explanation in the app is written twice;
  * the mode picks which one leads, and the other is one click away.
  */
-export type Mode = "beginner" | "expert";
+export type { Mode };
 
 const Ctx = createContext<{ mode: Mode; setMode: (m: Mode) => void }>({ mode: "beginner", setMode: () => {} });
 
+/**
+ * Pages are prerendered in Beginner and switch to the saved mode once React runs. For an Expert reader, `MODE_SCRIPT`
+ * holds the main column until then, and `data-mode-ready` releases it in the same paint as the Expert text.
+ */
 export function ModeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<Mode>("beginner");
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("scout:mode");
-      if (saved === "expert" || saved === "beginner") setModeState(saved);
+      const saved = parseMode(localStorage.getItem(MODE_KEY));
+      if (saved) setModeState(saved);
     } catch {}
+    setLoaded(true);
   }, []);
-  const setMode = (m: Mode) => {
+  useLayoutEffect(() => {
+    if (loaded) document.documentElement.dataset.modeReady = "";
+  }, [loaded]);
+  const setMode = useCallback((m: Mode) => {
     setModeState(m);
     try {
-      localStorage.setItem("scout:mode", m);
+      localStorage.setItem(MODE_KEY, m);
     } catch {}
-  };
-  return <Ctx.Provider value={{ mode, setMode }}>{children}</Ctx.Provider>;
+  }, []);
+  const value = useMemo(() => ({ mode, setMode }), [mode, setMode]);
+  return <Ctx value={value}>{children}</Ctx>;
 }
 
-export const useMode = () => useContext(Ctx);
+export const useMode = () => use(Ctx);
 
 export function ModeToggle() {
   const { mode, setMode } = useMode();
